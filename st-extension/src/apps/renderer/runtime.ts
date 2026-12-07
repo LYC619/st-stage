@@ -3,6 +3,7 @@ import type { ComposerInsertResult } from './composer'
 import { parseRendererBlocks, type ParsedRendererBlock } from './parser'
 import type { RendererBlock, RendererMode } from './types'
 import type { CardChoiceMemory } from './choices'
+import type { BranchPreview } from './branches'
 
 export interface RendererMount {
   destroy(): void
@@ -19,6 +20,7 @@ export interface RendererModeDeps {
   /** 战斗模式可注入 RNG，生产环境缺省使用 Math.random。 */
   random?: () => number
   choiceMemory?: CardChoiceMemory
+  generateBranches?: (block: Extract<RendererBlock, { mode: 'cards' }>, signal: AbortSignal) => Promise<BranchPreview[]>
 }
 
 export type RendererModeFactory<TMode extends RendererMode = RendererMode> = (

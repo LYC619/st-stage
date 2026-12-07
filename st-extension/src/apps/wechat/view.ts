@@ -19,6 +19,7 @@ export const WECHAT_VIEW = `
   </section>
   <section id="wt-chat" aria-label="微信聊天" hidden>
     <details id="wt-state"><summary id="wt-state-summary">TA 的此刻 · 待感知</summary><p><strong>内心想法</strong><br><span id="wt-inner-thought">聊上两句后，就能悄悄看见 TA 此刻的心思啦</span></p><p><strong>当前状态</strong><br><span id="wt-current-status">聊上两句后，就能看见 TA 眼下正在忙什么</span></p></details>
+    <details id="wt-appointment-memories" class="ap-memories" hidden></details>
     <div class="wt-scroll-wrap"><div id="wt-scroll" role="log" aria-label="聊天消息" tabindex="0"></div><button id="wt-jump-latest" class="wt-jump-latest" hidden>↓ 新消息</button></div>
     <div id="wt-chat-status" class="wt-chat-status" hidden>
       <div id="wt-chat-tools" hidden><select id="wt-mention" aria-label="提及群成员" hidden></select></div>

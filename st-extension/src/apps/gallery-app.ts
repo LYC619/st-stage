@@ -9,6 +9,7 @@ import type { PhoneApp } from '../../../core/phone-registry'
 import { t } from '../../../core/i18n'
 import { DEFAULT_IMAGE_HOST } from '../../../core/types'
 import { el, appButton, textRow, toggleRow, foldSection, hintField } from './widgets'
+import { createGalleryMasonry } from './gallery/masonry'
 
 export interface GalleryAppDeps {
   /** 打开立绘包管理弹窗（index.ts 负责收起手机并标记来源） */
@@ -103,6 +104,14 @@ export function galleryApp(deps: GalleryAppDeps): PhoneApp {
         ].join(' ')),
       )
       container.append(hosting.box)
+      container.append(createGalleryMasonry(ctx, deps.openManager))
+      container.append(appButton('素材整理 / 导出迁移包', () => ctx.openModal(body => {
+        let closed = false, cleanup: (() => void) | undefined; body.textContent = '正在打开素材工具…'
+        void import('./gallery/asset-tools-view').then(module => { if (!closed) { body.replaceChildren(); cleanup = module.mountAssetTools(body, ctx) } }).catch(error => {
+          console.warn('[st-stage:assets] 加载素材工具失败', error); if (!closed) body.textContent = '素材工具加载失败，请关闭后重试。'
+        })
+        return () => { closed = true; cleanup?.() }
+      })))
     },
   }
 }

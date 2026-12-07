@@ -6,6 +6,9 @@ import { META_KEY } from './store'
 import * as ai from '../shared/story-ai'
 import * as mvu from '../mvu/bridge'
 import * as store from './store'
+import { fixture as chapterFixture } from '../appointments/fixtures.test-support'
+import { saveChapter, restoreChapter } from '../story-journal/chapters'
+import { readJournal } from '../story-journal/repository'
 
 let cleanup = () => {}
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals() })
@@ -13,7 +16,8 @@ function fixture() {
   let chatId = 'A', change = () => {}, receive = () => {}
   const metadata: Record<string, unknown> = {}, settings = { autoSync: true, contextMessages: 12 }
   const save = vi.fn(async () => {})
-  vi.stubGlobal('SillyTavern', { getContext: () => ({ chatId, chatMetadata: metadata, saveMetadata: save,
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [{ chat_metadata: structuredClone(metadata) }] })))
+  vi.stubGlobal('SillyTavern', { getContext: () => ({ chatId, chatMetadata: metadata, saveMetadata: save, characterId: 0, characters: [{ name: 'Role', avatar: 'role.png' }], getRequestHeaders: () => ({}),
     updateChatMetadata: (entry: Record<string, unknown>) => Object.assign(metadata, entry) }) })
   const host = { getSettings: () => ({ apps: { 'wechat-sister': { config: { apiKey: 'test' } } } }), getAppData: () => settings,
     getCharacterName: () => '角色', getChatContext: () => ({ chatId, chat: [{ is_user: false, mes: '来到港口' }] }),
@@ -23,6 +27,25 @@ function fixture() {
   return { sync, save, settings, metadata, receive: () => receive(), switch: () => { chatId = 'B'; change() } }
 }
 describe('background story sync', () => {
+  it('refreshes restored chapter injection and discards an in-flight update from its future state', async () => {
+    const f = chapterFixture(); f.put([])
+    f.host.getAppData = <T>() => ({ injectToChat: true, autoSync: true }) as T
+    f.native.chatMetadata[META_KEY] = { v: 1, stat_data: { 位置: { 地点: 'Old harbor' } } }
+    await saveChapter(f.host, 'One', '', '')
+    const chapter = readJournal(f.host).chapters[0]
+    f.native.chatMetadata[META_KEY] = { v: 1, stat_data: { 位置: { 地点: 'Future tower' } } }
+    const sync = createStorySync(f.host); cleanup = sync.destroy
+    await vi.waitFor(() => expect(f.host.injectPrompt).toHaveBeenLastCalledWith(expect.stringContaining('Future tower'), 4))
+    let finish!: (reply: string) => void
+    const request = vi.spyOn(ai, 'requestChat').mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const work = sync.trigger(true)
+    await vi.waitFor(() => expect(request).toHaveBeenCalledOnce())
+    await restoreChapter(f.host, chapter)
+    finish("_.set('位置.地点', 'Future castle');"); await work
+    await vi.waitFor(() => expect(f.host.injectPrompt).toHaveBeenLastCalledWith(expect.stringContaining('Old harbor'), 4))
+    expect(f.native.chatMetadata[META_KEY]).toMatchObject({ stat_data: { 位置: { 地点: 'Old harbor' } } })
+    expect(sync.status()).toMatchObject({ busy: false, hasPending: false })
+  })
   it.each(['disable', 'switch', 'destroy'] as const)('rechecks lifecycle/settings after a pending injection read: %s', async action => {
     let chatId = 'A', finish!: (snapshot: store.StoryStateSnapshot) => void
     const settings = { injectToChat: true }

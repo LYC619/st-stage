@@ -111,6 +111,9 @@ export interface WeChatConfig {
 
 /** 单个角色或对话的作用域会话数据 */
 export interface Conversation {
+  /** Chapter copies belong to one story; their original account conversations remain intact. */
+  storyKey?: string
+  inheritedFrom?: string
   characterName: string
   characterId?: string
   chatId?: string

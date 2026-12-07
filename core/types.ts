@@ -244,6 +244,8 @@ export type SpriteDisplayMode = 'overlay' | 'inline' | 'both'
 
 /** 手机壳状态：悬浮图标位置 + 是否展开 */
 export interface PhoneState {
+  /** Preferred expanded width; clamped to the visual viewport at render time. */
+  width?: number
   /** 悬浮图标距视口左侧 px */
   x: number
   /** 悬浮图标距视口顶部 px */

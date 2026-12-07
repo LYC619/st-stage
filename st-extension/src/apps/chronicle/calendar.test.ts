@@ -29,7 +29,8 @@ const mkDay = (date: string) => ({
 })
 
 function installSTHost(getCtx: () => Record<string, unknown>) {
-  const st = { getContext: getCtx }
+  const st = { getContext: () => ({ ...getCtx(), characterId: 0, characters: [{ name: 'Role', avatar: 'role.png' }], getRequestHeaders: () => ({}) }) }
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [{ chat_metadata: structuredClone(getCtx().chatMetadata) }] })))
   vi.stubGlobal('SillyTavern', st)
   vi.stubGlobal('window', { SillyTavern: st })
 }
@@ -154,5 +155,32 @@ describe('chronicle prompt injection & 7-day public calendar', () => {
     expect(readCalendar().days).toHaveLength(7)
     expect(readCalendar().days[0].event).toContain('既有-')
     expect(ctrl2.status().error).toContain('为空或日期不匹配')
+  })
+
+  it('keeps partial results and retries only missing days on the next automatic trigger', async () => {
+    const metadata: Record<string, unknown> = {}
+    installSTHost(() => ({ chatId: 'A', chat: [], chatMetadata: metadata, saveMetadata: async () => {} }))
+    const host = {
+      getCharacterName: () => 'Role', getAppData: () => ({}),
+      getSettings: () => ({ apps: { 'wechat-sister': { config: { apiKey: 'test', profile: { includeWorldbook: false } } } } }),
+    } as unknown as AppHost
+    const today = new Date(2026, 11, 5)
+    vi.spyOn(dates, 'storyToday').mockResolvedValue(today)
+    const request = vi.spyOn(ai, 'requestChat').mockResolvedValueOnce(JSON.stringify({ days: [mkDay('2026-12-05')] }))
+      .mockImplementation(async (_config, messages) => {
+        const missing = JSON.parse(messages[1].content.match(/只补这些日期：(\[[^\n]+\])/)![1]) as string[]
+        expect(missing).toHaveLength(6)
+        expect(missing).not.toContain('2026-12-05')
+        return JSON.stringify({ days: missing.map(mkDay) })
+      })
+    const controller = createCalendarController(host, () => {})
+    cancel = controller.cancel
+    await controller.trigger()
+    expect(readCalendar().days).toEqual([mkDay('2026-12-05')])
+    await controller.trigger()
+    expect(readCalendar().days.map(day => day.date)).toEqual(calendarWindow(today))
+    expect(readCalendar().days.find(day => day.date === '2026-12-05')).toEqual(mkDay('2026-12-05'))
+    await controller.trigger()
+    expect(request).toHaveBeenCalledTimes(2)
   })
 })

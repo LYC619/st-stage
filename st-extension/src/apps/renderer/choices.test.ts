@@ -17,25 +17,25 @@ function fixture() {
   return { context, memory, root, data: () => data }
 }
 describe('persistent card choices', () => {
-  it('restores a choice without saving message text and keeps chat, character, swipe and content separate', () => {
+  it('restores a choice without saving message text and keeps chat, character, swipe and content separate', async () => {
     const h = fixture(), memory = h.memory()
-    expect(memory.write('a')).toEqual({ ok: true })
+    expect(await memory.write('a')).toEqual({ ok: true })
     expect(h.memory().read()).toBe('a')
     expect(JSON.stringify(h.data())).not.toContain('Take A')
     h.context.chatId = 'second'; expect(h.memory().read()).toBeNull()
-    expect(memory.write('b').ok).toBe(false)
+    expect((await memory.write('b')).ok).toBe(false)
     h.context.chatId = 'first'; h.context.characters![0].avatar = 'b.png'; expect(h.memory().read()).toBeNull()
     h.context.characters![0].avatar = 'a.png'; h.context.chat![0].swipe_id = 1; expect(h.memory().read()).toBeNull()
     h.context.chat![0].swipe_id = 0; h.context.chat![0].mes = 'edited\n'+source; expect(h.memory().read()).toBeNull()
     h.context.chat![0].mes = source; expect(h.memory().read()).toBe('a')
-    expect(h.memory().write(null)).toEqual({ ok: true }); expect(h.memory().read()).toBeNull()
+    expect(await h.memory().write(null)).toEqual({ ok: true }); expect(h.memory().read()).toBeNull()
   })
-  it('rejects unknown cards, detached roots and missing stable identity', () => {
+  it('rejects unknown cards, detached roots and missing stable identity', async () => {
     const h = fixture(), memory = h.memory()
-    expect(memory.write('unknown').ok).toBe(false)
+    expect((await memory.write('unknown')).ok).toBe(false)
     h.context.characterId = ''; expect(h.memory()).toBeUndefined()
     h.context.characterId = 0
-    h.root.remove(); expect(memory.write('a').ok).toBe(false)
+    h.root.remove(); expect((await memory.write('a')).ok).toBe(false)
     h.context.characters![0].avatar = undefined; expect(h.memory()).toBeUndefined()
   })
   it('bounds stored choices and skips malformed or duplicate entries', () => {
@@ -44,5 +44,13 @@ describe('persistent card choices', () => {
     expect(history.entries).toHaveLength(200)
     expect(history.entries.at(-1)).toEqual({ key: '219', cardId: 'b' })
     expect(normalizeChoiceHistory({ version: 99, entries })).toEqual({ version: 1, entries: [] })
+  })
+  it('restores generated previews separately from remembered choices and isolates swipes', async () => {
+    const h = fixture(), memory = h.memory()
+    expect(await memory.writeBranches!([{ id: 'a', text: 'Possible A' }, { id: 'b', text: 'Possible B' }])).toEqual({ ok: true })
+    await memory.write('b'); await memory.write(null)
+    expect(h.memory().readBranches!()).toHaveLength(2); expect(h.memory().read()).toBeNull()
+    h.context.chat![0].swipe_id = 1; expect(h.memory().readBranches!()).toEqual([])
+    expect((await memory.writeBranches!([])).ok).toBe(false)
   })
 })

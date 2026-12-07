@@ -18,7 +18,7 @@
 import { t } from '../../../../core/i18n'
 
 import type { PluginSettings } from '../../../../core/types'
-import { setNested, deleteNested } from '../path-utils'
+import { setNested, deleteNested, isSafePath } from '../path-utils'
 import { initStateFromSchema, parseUpdateBlock, applyOps, buildInjection, fillDefaults, validateValue } from './engine'
 import { NEWVAR_APP_ID, NEWVAR_EXTRA_KEY, normalizeNewvarData, type NewvarData } from './config'
 import type { ApplyLogEntry } from './types'
@@ -27,6 +27,12 @@ interface ChatMessage {
   mes: string
   is_user: boolean
   extra?: Record<string, unknown>
+}
+
+interface NewvarSnapshot {
+  stat_data: Record<string, unknown>
+  /** Definitions already initialized in this snapshot; missing values were explicitly removed. */
+  initialized_paths: string[]
 }
 
 interface NewvarSTContext {
@@ -109,11 +115,17 @@ export function createNewvarRuntime(deps: NewvarRuntimeDeps): NewvarRuntime {
 
   // —— 快照读写（message.extra） —— //
 
-  function floorSnapshot(msg: ChatMessage | undefined): Record<string, unknown> | null {
+  function floorSnapshot(msg: ChatMessage | undefined): NewvarSnapshot | null {
     const entry = msg?.extra?.[NEWVAR_EXTRA_KEY]
     if (!entry || typeof entry !== 'object') return null
-    const stat = (entry as Record<string, unknown>).stat_data
-    return stat && typeof stat === 'object' && !Array.isArray(stat) ? (stat as Record<string, unknown>) : null
+    const raw = entry as Record<string, unknown>, stat = raw.stat_data
+    if (!stat || typeof stat !== 'object' || Array.isArray(stat)) return null
+    return {
+      stat_data: stat as Record<string, unknown>,
+      initialized_paths: Array.isArray(raw.initialized_paths)
+        ? raw.initialized_paths.filter((path): path is string => typeof path === 'string' && isSafePath(path))
+        : [],
+    }
   }
 
   function clone<T>(v: T): T {
@@ -125,7 +137,7 @@ export function createNewvarRuntime(deps: NewvarRuntimeDeps): NewvarRuntime {
   }
 
   /** 从 fromId 向前找最近一份快照；无则 null */
-  function findSnapshotBefore(chat: ChatMessage[], fromId: number): Record<string, unknown> | null {
+  function findSnapshotBefore(chat: ChatMessage[], fromId: number): NewvarSnapshot | null {
     for (let i = Math.min(fromId, chat.length - 1); i >= 0; i--) {
       const snap = floorSnapshot(chat[i])
       if (snap) return clone(snap)
@@ -139,7 +151,7 @@ export function createNewvarRuntime(deps: NewvarRuntimeDeps): NewvarRuntime {
     if (Array.isArray(chat)) {
       const snap = findSnapshotBefore(chat, chat.length - 1)
       // 快照后新定义的变量不在旧快照里：用默认值补齐（否则树上看不到、注入出现 undefined）
-      if (snap) return fillDefaults(snap, schema)
+      if (snap) return fillDefaults(snap.stat_data, schema, snap.initialized_paths)
     }
     return initStateFromSchema(schema)
   }
@@ -149,7 +161,7 @@ export function createNewvarRuntime(deps: NewvarRuntimeDeps): NewvarRuntime {
     if (!Array.isArray(chat)) return null
     // 找到当前快照所在楼，再向前找上一份
     for (let i = chat.length - 1; i >= 0; i--) {
-      if (floorSnapshot(chat[i])) return findSnapshotBefore(chat, i - 1)
+      if (floorSnapshot(chat[i])) return findSnapshotBefore(chat, i - 1)?.stat_data ?? null
     }
     return null
   }
@@ -158,7 +170,10 @@ export function createNewvarRuntime(deps: NewvarRuntimeDeps): NewvarRuntime {
     const msg = st.chat?.[messageId]
     if (!msg) return
     if (!msg.extra || typeof msg.extra !== 'object') msg.extra = {}
-    msg.extra[NEWVAR_EXTRA_KEY] = { stat_data: state }
+    msg.extra[NEWVAR_EXTRA_KEY] = {
+      stat_data: state,
+      initialized_paths: getData().schema.variables.map(def => def.key),
+    } satisfies NewvarSnapshot
     saveChat(st)
   }
 
@@ -215,7 +230,7 @@ export function createNewvarRuntime(deps: NewvarRuntimeDeps): NewvarRuntime {
     // 基态 = 本楼之前最近的快照（没有则 schema 默认值）——swipe/重roll 天然以上一楼为基；
     // fillDefaults 补齐快照缺失的新定义变量
     const snapBase = findSnapshotBefore(chat, messageId - 1)
-    const base = snapBase ? fillDefaults(snapBase, data.schema) : initStateFromSchema(data.schema)
+    const base = snapBase ? fillDefaults(snapBase.stat_data, data.schema, snapBase.initialized_paths) : initStateFromSchema(data.schema)
     const result = applyOps(base, parsed.ops, data.schema)
     const parseLog: ApplyLogEntry[] = (parsed.rejected ?? []).map(({ index, reason }) => ({
       path: `JSON Patch[${index}]`,

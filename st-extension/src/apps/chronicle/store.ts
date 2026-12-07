@@ -1,5 +1,5 @@
 import type { AppHost } from '../../../../core/phone-registry'
-import { readChatMetadata } from '../shared/chat-metadata'
+import { readVerifiedChatMetadata } from '../shared/verified-chat-metadata'
 import type { ChronicleContent, ChronicleData, ChronicleSettings } from './types'
 
 export const CHRONICLE_KEY = 'st_stage_chronicle'
@@ -18,7 +18,7 @@ export function normalizeContent(value: unknown): ChronicleContent | null {
 }
 
 export function readChronicleData(): ChronicleData {
-  const raw = record(readChatMetadata(CHRONICLE_KEY))
+  const raw = record(readVerifiedChatMetadata(CHRONICLE_KEY))
   const entries = (Array.isArray(raw.entries) ? raw.entries : []).flatMap(value => {
     const row = record(value), content = normalizeContent(row)
     if (!content || typeof row.code !== 'string' || !/^AM\d+$/.test(row.code)) return []

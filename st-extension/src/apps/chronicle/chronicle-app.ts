@@ -2,7 +2,8 @@ import type { PhoneApp } from '../../../../core/phone-registry'
 import { foldSection, numberRow, toggleRow } from '../widgets'
 import { createComposerBridge } from '../renderer/composer'
 import { getStoryAiConfig, renderStoryAiSetupCard } from '../shared/story-ai'
-import { readChatMetadata, storyIdentity, writeChatMetadata } from '../shared/chat-metadata'
+import { storyIdentity } from '../shared/chat-metadata'
+import { readVerifiedChatMetadata, updateVerifiedChatMetadata } from '../shared/verified-chat-metadata'
 import { clearAppBadge, consumeAppDeepLink, emitStoryEvent, requestOpenApp } from '../shared/story-events'
 import { formatStoryDate, parseSpanEnd, relationToToday } from '../shared/story-date'
 import { META_KEY } from '../story-state/store'
@@ -11,6 +12,11 @@ import { readChronicleData, readChronicleSettings } from './store'
 import { entryRelation } from './inject'
 import type { ChronicleSettings } from './types'
 import { calendarGap, calendarWindow, NO_STORY_DATE, readCalendar, saveCalendarNote, weatherIcon } from './calendar'
+import { createAppointmentController } from '../appointments/controller'
+import { createAppointmentsView } from '../appointments/view'
+import { createJournalView } from '../story-journal/view'
+import { createSceneStage } from '../story-journal/scene-stage'
+import { createSceneAutomation } from '../story-journal/scene-automation'
 
 function text(tag: string, className: string, value: string): HTMLElement {
   const node = document.createElement(tag); node.className = className; node.textContent = value; return node
@@ -18,22 +24,36 @@ function text(tag: string, className: string, value: string): HTMLElement {
 
 export function createChronicleApp(): PhoneApp {
   let controller: ReturnType<typeof createChronicleController>, cleanup: (() => void) | undefined
+  let appointments: ReturnType<typeof createAppointmentController>
   return {
     id: 'chronicle',
     name: '纪要',
     icon: '📜',
     order: 28,
     fullbleed: true,
-    setup(host) { controller = createChronicleController(host); return () => controller.destroy() },
+    setup(host) {
+      controller = createChronicleController(host); appointments = createAppointmentController(host)
+      const stage = createSceneStage(host), scenes = createSceneAutomation(host)
+      return () => { scenes.destroy(); stage.destroy(); controller.destroy(); appointments.destroy() }
+    },
     mount(container, ctx) {
       clearAppBadge('chronicle')
       const deepLink = consumeAppDeepLink('chronicle')
-      let selected = deepLink?.tab === 'calendar' ? 1 : 0
+      let selected = deepLink?.tab === 'story' ? 2 : deepLink?.tab === 'calendar' ? 1 : 0
+      let journalView: ReturnType<typeof createJournalView> | undefined
+      const journalSlot = text('div', 'ch-story-slot', '')
+      journalSlot.id = 'ch-story-panel'; journalSlot.setAttribute('role', 'tabpanel'); journalSlot.setAttribute('aria-labelledby', 'ch-tab-2')
       let editingCode = ''
       let editDraft: { code: string; timeSpan: string; summary: string; text: string } | null = null
       let activeCalendarDate = deepLink?.date || ''
       const noteDrafts = new Map<string, string>()
+      const savingNotes = new Set<string>()
+      let dateDraft = '2026-03-21', savingDate = false, calendarFeedback = ''
+      const viewStory = () => storyIdentity(ctx)
       const composer = createComposerBridge()
+      const appointmentView = createAppointmentsView(ctx)
+      const appointmentStatus = text('p', 'ch-status', '')
+      appointmentStatus.setAttribute('role', 'status')
 
       const root = text('div', 'ch-root', ''), header = text('div', 'ch-header', ''), list = text('div', 'ch-list', '')
       const organize = document.createElement('button')
@@ -47,7 +67,7 @@ export function createChronicleApp(): PhoneApp {
           controller.calendar.cancel()
         } else {
           const today = controller.status().today
-          if (today && !calendarGap(today, readCalendar()).missing.length) {
+          if (!controller.calendar.status().hasPending && today && !calendarGap(today, readCalendar()).missing.length) {
             status.textContent = '这七天的风物已齐备；想换一批日程可点下方「↻ 重排七天风物」。'
             return
           }
@@ -63,16 +83,16 @@ export function createChronicleApp(): PhoneApp {
       list.id = 'ch-panel'
       list.setAttribute('role', 'tabpanel')
       list.tabIndex = 0
-      const buttons = ['纪要', '日历'].map((label, index) => {
+      const buttons = ['纪要', '日历', '故事'].map((label, index) => {
         const button = document.createElement('button')
         button.type = 'button'
         button.textContent = label
         button.id = `ch-tab-${index}`
         button.setAttribute('role', 'tab')
-        button.setAttribute('aria-controls', list.id)
+        button.setAttribute('aria-controls', index === 2 ? journalSlot.id : list.id)
         button.onclick = () => { selected = index; render() }
         button.onkeydown = event => {
-          const target = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : ['ArrowLeft', 'ArrowRight'].includes(event.key) ? 1 - index : undefined
+          const target = event.key === 'Home' ? 0 : event.key === 'End' ? 2 : event.key === 'ArrowLeft' ? (index + 2) % 3 : event.key === 'ArrowRight' ? (index + 1) % 3 : undefined
           if (target === undefined) return
           event.preventDefault(); event.stopPropagation(); selected = target; render(); buttons[target].focus()
         }
@@ -109,10 +129,17 @@ export function createChronicleApp(): PhoneApp {
         remove,
         aiHubSlot,
       )
-      root.append(header, tabs, status, list, settings.box)
+      root.append(header, tabs, status, appointmentStatus, appointmentView.root, list, journalSlot, settings.box)
       container.append(root)
 
       function render() {
+        journalSlot.hidden = selected !== 2; list.hidden = selected === 2; settings.box.hidden = selected === 2; status.hidden = selected === 2; organize.hidden = selected === 2
+        if (selected === 2 && !journalView) {
+          journalView = createJournalView(ctx, deepLink?.role, deepLink?.contactId, deepLink?.clueId); journalSlot.append(journalView.root)
+        }
+        appointmentView.root.hidden = selected !== 1
+        appointmentStatus.hidden = selected !== 1
+        appointmentStatus.textContent = appointments.status().busy ? '约定来信正在路上…' : appointments.status().error
         const activeEl = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement
           ? (list.contains(document.activeElement) ? document.activeElement : null)
           : null
@@ -141,11 +168,10 @@ export function createChronicleApp(): PhoneApp {
 
         const state = controller.status(), connected = !!getStoryAiConfig(ctx), data = readChronicleData()
         const calendar = controller.calendar.status(), busy = selected === 0 ? state.busy : calendar.busy
-        organize.textContent = selected === 0 ? (busy ? '整理中… · 取消' : '整理') : (busy ? '生成中… · 取消' : '刷新日历')
-        organize.disabled = !busy && !connected
-        status.textContent = connected
-          ? (selected === 0 ? state.error : calendar.error)
-          : '展开下方「设置」连上幕后 AI（也可沿用微信连接），就能把走过的故事编成纪要与七日风物历啦。'
+        organize.textContent = selected === 0 ? (state.saving ? '正在保存…' : busy ? '整理中… · 取消' : '整理') : (calendar.saving ? '正在保存…' : busy ? '生成中… · 取消' : calendar.hasPending ? '重试保存日历' : '刷新日历')
+        organize.disabled = (selected === 0 ? state.saving : calendar.saving) || (!busy && !connected && !(selected === 1 && calendar.hasPending))
+        status.textContent = (selected === 0 ? state.error : calendar.error || calendarFeedback) || (connected ? ''
+          : '展开下方「设置」连上幕后 AI（也可沿用微信连接），就能把走过的故事编成纪要与七日风物历啦。')
         remove.disabled = state.busy || !data.entries.length
         aiHubSlot.replaceChildren(renderStoryAiSetupCard(ctx, render))
 
@@ -156,11 +182,13 @@ export function createChronicleApp(): PhoneApp {
         list.setAttribute('aria-labelledby', buttons[selected].id)
         list.replaceChildren()
 
+        if (selected === 2) return
+
         if (selected === 1) {
           const today = state.today
           if (!today) {
-            if (connected && !calendar.error) status.textContent = NO_STORY_DATE
-            else if (!connected) status.textContent = `${NO_STORY_DATE}；并请先连接 AI。`
+            if (!calendarFeedback && connected && !calendar.error) status.textContent = NO_STORY_DATE
+            else if (!calendarFeedback && !connected) status.textContent = `${NO_STORY_DATE}；并请先连接 AI。`
             const quickSetup = text('section', 'ch-date-setup', '')
             quickSetup.append(
               text('strong', '', '📅 设定故事起始日期'),
@@ -169,41 +197,48 @@ export function createChronicleApp(): PhoneApp {
             const row = text('div', 'ch-date-setup-row', '')
             const dateInput = document.createElement('input')
             dateInput.type = 'date'
-            dateInput.value = '2026-03-21'
+            dateInput.value = dateDraft
+            dateInput.disabled = savingDate
+            dateInput.oninput = () => { dateDraft = dateInput.value }
             dateInput.setAttribute('aria-label', '故事起始日期')
             const setBtn = document.createElement('button')
             setBtn.type = 'button'
             setBtn.className = 'ch-primary-btn'
             setBtn.textContent = '设为剧情今天'
+            setBtn.disabled = savingDate
             setBtn.onclick = async () => {
-              if (!/^\d{4}-\d{2}-\d{2}$/.test(dateInput.value)) return
-              const [y, m, d] = dateInput.value.split('-').map(Number)
+              if (savingDate || !parseSpanEnd(dateInput.value)) return
+              const key = viewStory(), value = dateInput.value, [y, m, d] = value.split('-').map(Number)
+              savingDate = true; dateDraft = value; setBtn.disabled = true; dateInput.disabled = true
               try {
-                const existingMeta = readChatMetadata(META_KEY) as { stat_data?: Record<string, unknown> } | undefined
-                const statData = structuredClone(existingMeta?.stat_data ?? {})
-                const prevTime = (statData.时间 && typeof statData.时间 === 'object' ? statData.时间 : {}) as Record<string, unknown>
-                const prevIso = typeof prevTime.年 === 'number' && typeof prevTime.月 === 'number' && typeof prevTime.日 === 'number' && prevTime.年 > 0
-                  ? `${String(prevTime.年).padStart(4, '0')}-${String(prevTime.月).padStart(2, '0')}-${String(prevTime.日).padStart(2, '0')}`
-                  : ''
-                statData.时间 = {
-                  ...prevTime,
-                  年: y,
-                  月: m,
-                  日: d,
-                  星期: '日一二三四五六'[new Date(y, m - 1, d).getDay()],
-                  ...(prevIso !== dateInput.value ? { 显示: '' } : {}),
-                }
-                const saved = await writeChatMetadata(ctx, storyIdentity(ctx), META_KEY, { stat_data: statData, v: 1 })
-                if (!saved) {
-                  status.textContent = '请先打开一个角色聊天，再设定故事日期。'
-                  return
-                }
+                await updateVerifiedChatMetadata(ctx, key, META_KEY, '故事日期', () => {
+                  const existingMeta = readVerifiedChatMetadata(META_KEY) as { stat_data?: Record<string, unknown> } | undefined
+                  const statData = structuredClone(existingMeta?.stat_data ?? {})
+                  const prevTime = (statData.时间 && typeof statData.时间 === 'object' ? statData.时间 : {}) as Record<string, unknown>
+                  const prevIso = typeof prevTime.年 === 'number' && typeof prevTime.月 === 'number' && typeof prevTime.日 === 'number' && prevTime.年 > 0
+                    ? `${String(prevTime.年).padStart(4, '0')}-${String(prevTime.月).padStart(2, '0')}-${String(prevTime.日).padStart(2, '0')}`
+                    : ''
+                  statData.时间 = {
+                    ...prevTime,
+                    年: y,
+                    月: m,
+                    日: d,
+                    星期: '日一二三四五六'[parseSpanEnd(value)!.getDay()],
+                    ...(prevIso !== value ? { 显示: '' } : {}),
+                  }
+                  return { stat_data: statData, v: 1 }
+                })
+                if (!root.isConnected || viewStory() !== key) return
+                calendarFeedback = '故事日期已保存。'
                 await controller.refresh()
+                if (!root.isConnected || viewStory() !== key) return
                 if (getStoryAiConfig(ctx)) void controller.calendar.trigger(true)
-                emitStoryEvent({ type: 'story-date-changed', date: dateInput.value })
+                emitStoryEvent({ type: 'story-date-changed', date: value })
               } catch (err) {
                 console.warn('[st-stage] 设定故事起始日期失败', err)
-                status.textContent = (err as Error).message || '设定故事日期失败，请稍后重试。'
+                if (root.isConnected && viewStory() === key) status.textContent = calendarFeedback = (err as Error).message || '设定故事日期失败，请稍后重试。'
+              } finally {
+                if (viewStory() === key) { savingDate = false; setBtn.disabled = false; dateInput.disabled = false }
               }
             }
             row.append(dateInput, setBtn)
@@ -296,6 +331,7 @@ export function createChronicleApp(): PhoneApp {
             noteInput.placeholder = '📌 记下这天的私人约定或备忘…'
             noteInput.value = noteDrafts.has(date) ? noteDrafts.get(date)! : note
             noteInput.dataset.noteDate = date
+            noteInput.disabled = savingNotes.has(date)
             noteInput.setAttribute('aria-label', `${date} 当日约定`)
             noteInput.oninput = () => {
               if (noteInput.value === note) noteDrafts.delete(date)
@@ -305,19 +341,26 @@ export function createChronicleApp(): PhoneApp {
             saveNoteBtn.type = 'button'
             saveNoteBtn.className = 'ch-ghost-btn'
             saveNoteBtn.textContent = note ? '更新约定' : '记下'
+            saveNoteBtn.disabled = savingNotes.has(date)
             saveNoteBtn.onclick = () => {
-              const valueToSave = noteInput.value
+              if (savingNotes.has(date)) return
+              const valueToSave = noteInput.value, key = viewStory()
+              noteDrafts.set(date, valueToSave); savingNotes.add(date); saveNoteBtn.disabled = true; noteInput.disabled = true
               void saveCalendarNote(ctx, date, valueToSave).then(ok => {
+                if (!root.isConnected || viewStory() !== key) return
                 if (ok) {
                   noteDrafts.delete(date)
-                  status.textContent = valueToSave.trim() ? '已记下当日约定。' : '已清除当日约定。'
-                  render()
+                  calendarFeedback = valueToSave.trim() ? '已记下当日约定。' : '已清除当日约定。'
                 } else {
-                  status.textContent = '请先打开一个角色聊天，再记下当日约定。'
+                  calendarFeedback = '请先打开一个角色聊天，再记下当日约定。'
                 }
               }).catch(err => {
                 console.warn('[st-stage] 保存日历约定失败', err)
-                status.textContent = (err as Error).message || '保存约定失败，请稍后重试。'
+                if (root.isConnected && viewStory() === key) calendarFeedback = (err as Error).message || '保存约定失败，请稍后重试。'
+              }).finally(() => {
+                if (viewStory() !== key) return
+                savingNotes.delete(date)
+                if (root.isConnected) render()
               })
             }
             noteBox.append(noteInput, saveNoteBtn)
@@ -358,7 +401,7 @@ export function createChronicleApp(): PhoneApp {
         for (const entry of [...data.entries].reverse()) {
           const card = document.createElement('details')
           card.className = 'ch-card'
-          if (editingCode === entry.code) card.open = true
+          if (editingCode === entry.code || deepLink?.entryCode === entry.code) card.open = true
           const summary = document.createElement('summary')
           summary.append(
             text('small', 'ch-meta', [entry.code, entry.timeSpan, entryRelation(entry, state.today)].filter(Boolean).join(' · ')),
@@ -374,18 +417,21 @@ export function createChronicleApp(): PhoneApp {
             const spanInput = document.createElement('input')
             spanInput.type = 'text'
             spanInput.value = currentDraft.timeSpan
+            spanInput.disabled = state.saving
             spanInput.dataset.editField = 'span'
             spanInput.placeholder = '时间跨度（如 2026-01-01）'
             spanInput.oninput = () => { currentDraft.timeSpan = spanInput.value }
             const sumInput = document.createElement('input')
             sumInput.type = 'text'
             sumInput.value = currentDraft.summary
+            sumInput.disabled = state.saving
             sumInput.dataset.editField = 'summary'
             sumInput.placeholder = '一句话概览'
             sumInput.oninput = () => { currentDraft.summary = sumInput.value }
             const bodyInput = document.createElement('textarea')
             bodyInput.rows = 4
             bodyInput.value = currentDraft.text
+            bodyInput.disabled = state.saving
             bodyInput.dataset.editField = 'body'
             bodyInput.oninput = () => { currentDraft.text = bodyInput.value }
             const bar = text('div', 'ch-card-actions', '')
@@ -393,6 +439,7 @@ export function createChronicleApp(): PhoneApp {
             saveBtn.type = 'button'
             saveBtn.className = 'ch-primary-btn'
             saveBtn.textContent = '保存修订'
+            saveBtn.disabled = state.busy
             saveBtn.onclick = () => {
               void controller.updateEntry(entry.code, {
                 timeSpan: spanInput.value,
@@ -406,6 +453,7 @@ export function createChronicleApp(): PhoneApp {
             cancelBtn.type = 'button'
             cancelBtn.className = 'ch-ghost-btn'
             cancelBtn.textContent = '取消'
+            cancelBtn.disabled = state.saving
             cancelBtn.onclick = () => { editingCode = ''; editDraft = null; render() }
             bar.append(saveBtn, cancelBtn)
             form.append(spanInput, sumInput, bodyInput, bar)
@@ -418,6 +466,7 @@ export function createChronicleApp(): PhoneApp {
             editBtn.type = 'button'
             editBtn.className = 'ch-ghost-btn'
             editBtn.textContent = '✏️ 修订纪要'
+            editBtn.disabled = state.busy
             editBtn.onclick = () => {
               editingCode = entry.code
               editDraft = { code: entry.code, timeSpan: entry.timeSpan, summary: entry.summary, text: entry.text }
@@ -433,18 +482,22 @@ export function createChronicleApp(): PhoneApp {
       }
 
       const off = controller.subscribe(render)
+      const offAppointments = appointments.subscribe(() => {
+        appointmentStatus.textContent = appointments.status().busy ? '约定来信正在路上…' : appointments.status().error
+      })
       const offChar = typeof ctx.onCharacterChanged === 'function'
         ? ctx.onCharacterChanged(() => {
             editingCode = ''
             editDraft = null
             activeCalendarDate = ''
             noteDrafts.clear()
+            savingNotes.clear(); savingDate = false; dateDraft = '2026-03-21'; calendarFeedback = ''
             render()
           })
         : () => {}
       render()
       void controller.refresh()
-      cleanup = () => { off(); offChar(); composer.dispose(); root.remove() }
+      cleanup = () => { off(); offAppointments(); offChar(); appointmentView.destroy(); journalView?.destroy(); composer.dispose(); root.remove() }
     },
     unmount() { cleanup?.(); cleanup = undefined },
   }

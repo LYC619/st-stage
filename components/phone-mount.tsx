@@ -100,10 +100,10 @@ export function PhoneMount({ settings, characterName, onSettingsChange, onPrevie
     const createAppContext = (appId: string, goHome: () => void) =>
       createPhoneAppContext({
         ...hostDeps(appId),
-        updateSettings: (next) => {
+        updateSettings: (next, options) => {
           latest.current.settings = next
           latest.current.onSettingsChange(next)
-          shellRef.current?.refreshApp(appId)
+          if (options?.refreshApp !== false) shellRef.current?.refreshApp(appId)
         },
         goHome,
         openModal: (id, build) => {

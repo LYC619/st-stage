@@ -103,7 +103,7 @@ function normalizeDirectConfig(raw: unknown, sourceLabel: string): StoryAiConfig
  * 3. 自动复用「API」App 中已存密钥的 OpenAI 兼容档案
  * 4. 网页模拟器环境下回退到本地演示响应器
  */
-export function getStoryAiConfig(host: AppHost): StoryAiConfig | null {
+export function getStoryAiConfig(host: Pick<AppHost, 'getSettings'>): StoryAiConfig | null {
   const apps = host.getSettings()?.apps ?? {}
 
   const direct = normalizeDirectConfig(apps[STORY_AI_APP_ID], '独立直连')

@@ -12,6 +12,7 @@ import {
   readSyncSettings,
   writeLocalState,
   type StoryState,
+  type StoryStateSnapshot,
 } from './store'
 
 // Based on WeiMeng variable-updater.js (MIT); license preserved in commands.ts.
@@ -47,7 +48,8 @@ function computeHighlights(before: StoryState, after: StoryState): string[] {
 export function createStorySync(host: AppHost) {
   let alive = true, job: AbortController | undefined, queued = false
   let injectionRevision = 0
-  let status = { busy: false, error: '' }
+  let status = { busy: false, saving: false, hasPending: false, error: '' }
+  let pending: { snapshot: StoryStateSnapshot; working: Record<string, unknown>; messages: string } | undefined
   const listeners = new Set<() => void>()
   const notify = () => { for (const fn of listeners) fn() }
 
@@ -75,11 +77,13 @@ export function createStorySync(host: AppHost) {
     }
   }
 
-  function cancel() {
+  function cancel(force = false) {
+    if (status.saving && !force) return
     job?.abort()
     job = undefined
     queued = false
-    status = { busy: false, error: '' }
+    pending = undefined
+    status = { busy: false, saving: false, hasPending: false, error: '' }
     notify()
   }
 
@@ -87,9 +91,10 @@ export function createStorySync(host: AppHost) {
     const settings = readSyncSettings(host), config = getStoryAiConfig(host)
     if (!alive) return
     if (!manual && !settings.autoSync) return
-    if (!config) {
+    if (pending && !manual) return
+    if (!config && !pending) {
       if (manual) {
-        status = { busy: false, error: '请先在下方设置或微信里连上幕后 AI。' }
+        status = { busy: false, saving: false, hasPending: false, error: '请先在下方设置或微信里连上幕后 AI。' }
         notify()
       }
       return
@@ -102,15 +107,20 @@ export function createStorySync(host: AppHost) {
     job = current
     const story = captureStory(host)
     const valid = () => alive && job === current && !current.signal.aborted && storyIdentity(host) === story.key && (manual || readSyncSettings(host).autoSync)
-    status = { busy: true, error: '' }
+    status = { busy: true, saving: false, hasPending: !!pending, error: '' }
     notify()
     const timeout = setTimeout(() => current.abort(new Error('后台整理超时，请稍后重试。')), 120000)
     try {
-      const snapshot = await readStoryState(host)
+      const retry = pending
+      if (retry && (retry.snapshot.key !== story.key || retry.messages !== JSON.stringify(story.messages))) {
+        pending = undefined; status.hasPending = false
+        throw new Error('原对话已变化，之前的整理结果已撤下。请重新整理。')
+      }
+      const snapshot = retry?.snapshot ?? await readStoryState(host)
       if (!valid() || snapshot.backend === 'mvu') return
-      const reply = await abortable(
+      const reply = retry ? '' : await abortable(
         requestChat(
-          config,
+          config!,
           [
             { role: 'system', content: PROMPT },
             {
@@ -123,22 +133,27 @@ export function createStorySync(host: AppHost) {
         ),
         current.signal,
       )
-      if (!valid() || isNoUpdate(reply)) return
-      const commands = extractCommands(reply)
-      if (!commands.length) throw new Error('后台整理未返回有效指令。')
+      if (!valid() || !retry && isNoUpdate(reply)) return
+      const commands = retry ? [] : extractCommands(reply)
+      if (!retry && !commands.length) throw new Error('后台整理未返回有效指令。')
       // Re-read before writing so a newly available MVU backend remains read-only.
       const latest = await readStoryState(host)
       if (!valid() || latest.backend === 'mvu') return
+      if (retry && latest.localVersion !== retry.snapshot.localVersion) throw new Error('手账已变化，不能覆盖现有记录。请放弃旧整理结果后重新整理。')
       const beforeState = latest.state
-      const working = { ...normalize({}), ...latest.raw }
-      if (applyCommands(working, commands)) {
+      const working = retry?.working ?? { ...normalize({}), ...latest.raw }
+      if (retry || applyCommands(working, commands)) {
+        pending = { snapshot: latest, working, messages: JSON.stringify(story.messages) }; status.hasPending = true
+        status.saving = true; clearTimeout(timeout); notify()
         const saved = await writeLocalState(host, latest, working)
-        if (saved) {
+        if (saved && valid()) {
+          pending = undefined; status.hasPending = false
           const afterState = normalize(working)
           const highlights = computeHighlights(beforeState, afterState)
           const oldDate = formatIsoDateFromTime(beforeState.时间)
           const newDate = formatIsoDateFromTime(afterState.时间)
           await refreshInjection()
+          if (!valid()) return
           if (newDate && newDate !== oldDate) {
             emitStoryEvent({ type: 'story-date-changed', date: newDate })
           }
@@ -152,26 +167,29 @@ export function createStorySync(host: AppHost) {
     } catch (error) {
       if (!alive || job !== current || storyIdentity(host) !== story.key || isStorySwitchedError(error)) return
       if (!current.signal.aborted) console.warn('[st-stage] 剧情状态后台整理失败', error)
-      status.error = (error as Error).message
+      status.error = `${(error as Error).message}${pending ? ' 整理结果已保留，可重试保存。' : ''}`
     } finally {
       clearTimeout(timeout)
       if (job === current) {
         job = undefined
         status.busy = false
+        status.saving = false
         notify()
-        if (queued) { queued = false; void trigger(false) }
+        if (queued) { queued = false; if (!pending) void trigger(false) }
       }
     }
   }
 
   const offMessage = host.onMessageReceived(() => { void trigger(false) })
   const offChange = host.onCharacterChanged(() => {
-    cancel()
+    cancel(true)
     if (typeof host.injectPrompt === 'function') host.injectPrompt('')
     void refreshInjection()
   })
   const offStoryEvent = onStoryEvent((event) => {
-    if (alive && event.type === 'story-date-changed') void refreshInjection()
+    if (!alive) return
+    if (event.type === 'story-apps-restored') cancel(true)
+    if (['story-date-changed', 'story-state-updated', 'story-apps-restored'].includes(event.type)) void refreshInjection()
   })
   void refreshInjection()
 
@@ -184,7 +202,7 @@ export function createStorySync(host: AppHost) {
     destroy() {
       alive = false
       injectionRevision++
-      cancel()
+      cancel(true)
       offMessage()
       offChange()
       offStoryEvent()

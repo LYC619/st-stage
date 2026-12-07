@@ -4,6 +4,7 @@ import type { ConversationScope, STCharacterCard } from './bridge'
 import type { Conversation, WeChatAppData, Contact } from './types'
 import { resolveProfile } from './profile-library'
 import { hasContactIdentity } from './contact-identity'
+import { inheritedConversation } from './story-conversations'
 
 import { getWeChatHostContext, type HostCharacterCard } from './bridge'
 type HostCard = HostCharacterCard
@@ -42,8 +43,10 @@ export async function loadContact(host: AppHost, id: string): Promise<Contact> {
   if (!item) throw new Error('此角色卡已不存在，请重新选择')
   return item
 }
-export function addContactConversation(data: WeChatAppData, item: Contact): Conversation {
+export function addContactConversation(data: WeChatAppData, item: Contact, storyKey = ''): Conversation {
   if (!hasContactIdentity(item)) throw new Error('联系人缺少稳定的角色卡身份')
+  const inherited = storyKey ? inheritedConversation(data, item.id, storyKey) : undefined
+  if (inherited) return inherited
   data.contacts ??= {}; data.conversations ??= {}
   data.contacts[item.id] = { ...item, card: snapshot(item.card!) }
   const key = `direct:${item.id}`
@@ -63,6 +66,6 @@ export function conversationScope(data: WeChatAppData, conv: Conversation): Conv
   const avatarKey = conv.scopeKey?.match(/^(avatar:[^:]+)(?:::|$)/)?.[1]
   const stored = item ?? (avatarKey ? data.contacts?.[avatarKey] : undefined)
   return { scopeKey: conv.scopeKey!, characterName: stored?.name ?? conv.characterName, card: stored?.card ?? conv.card,
-    ...(stored?.kind === 'story' ? { contactId: stored.id, storyKey: stored.storyKey } : {}),
+    ...(stored?.kind === 'story' ? { contactId: stored.id, storyKey: stored.storyKey } : {}), ...(conv.storyKey ? { storyKey: conv.storyKey } : {}),
     characterId: conv.characterId, chatId: conv.chatId, externalState: { source: 'none' } }
 }

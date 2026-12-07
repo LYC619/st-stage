@@ -11,6 +11,7 @@ import { createTheaterController } from './controller'
 import { readTheaterData, saveTheaterStory } from './generate'
 import { diaryCard } from './diary'
 import type { TheaterChannel, TheaterStory } from './types'
+import { importForumRumor } from '../story-journal/forum'
 
 function text(tag: string, className: string, value: string): HTMLElement {
   const node = document.createElement(tag); node.className = className; node.textContent = value; return node
@@ -270,7 +271,19 @@ export function createTheaterApp(): PhoneApp {
             talkBtn.textContent = '📲 聊起热帖'
             talkBtn.onclick = () => sendRpHook(`随口提起论坛【${post.board || '闲聊'}】版上的热帖《${post.title}》，想听听对方怎么看。`)
 
-            bar.append(pinBtn, talkBtn)
+            const clueBtn = document.createElement('button'); clueBtn.type = 'button'; clueBtn.className = 'th-action-btn'; clueBtn.textContent = '记作待核实线索'
+            clueBtn.onclick = async () => {
+              if (!window.confirm(`把《${post.title}》记为仅玩家知道的传闻？之后可在线索页确认内容与知情者。`)) return
+              const scope = storyIdentity(ctx); clueBtn.disabled = true
+              try {
+                await importForumRumor(ctx, post)
+                if (root.isConnected && scope === storyIdentity(ctx)) ctx.toast('success', '已记作传闻，可在「纪要 → 故事 → 线索」核对。')
+              } catch (error) {
+                console.warn('[st-stage] 论坛转线索失败', error)
+                if (root.isConnected && scope === storyIdentity(ctx)) ctx.toast('error', (error as Error).message)
+              } finally { clueBtn.disabled = false }
+            }
+            bar.append(pinBtn, talkBtn, clueBtn)
             card.append(bar)
             panel.append(card)
           })

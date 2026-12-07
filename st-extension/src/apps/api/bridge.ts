@@ -1,5 +1,6 @@
 import type { ApiProfile, ConnectionIdentity, SecretMode } from './core'
 import { extractUpstreamError, getSource, parseModelList } from './core'
+import { refreshNativeSecretState } from './native-secrets'
 
 interface BridgeContext {
   extensionSettings?: { disabledExtensions?: string[]; connectionManager?: { profiles?: unknown; selectedProfile?: unknown } }
@@ -175,9 +176,12 @@ async function writeSecret(st: BridgeContext, profile: ApiProfile, options: { cl
     writtenId = ''
   }
   // 密钥已通过 /api/secrets/write 写入后端：必须清空而非填入 DOM 输入框，否则 ST 点击连接按钮时会二次重复追加同一把密钥并残留明文。
-  if (options.clearInput !== false && descriptor.keySelector) {
-    const input = document.querySelector<HTMLInputElement>(descriptor.keySelector)
-    if (input && input.value) dispatchValue(input, '')
+  if (options.clearInput !== false) {
+    if (descriptor.keySelector) {
+      const input = document.querySelector<HTMLInputElement>(descriptor.keySelector)
+      if (input && input.value) dispatchValue(input, '')
+    }
+    await refreshNativeSecretState(descriptor.secretKey, writtenId)
   }
   return writtenId
 }

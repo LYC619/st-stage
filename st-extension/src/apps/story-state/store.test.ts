@@ -10,8 +10,9 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 function fixture() {
   let chatId = 'A'
   const chats: Record<string, Record<string, unknown>> = { A: {}, B: {} }, save = vi.fn(async () => {})
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [{ chat_metadata: structuredClone(chats[chatId]) }] })))
   vi.stubGlobal('SillyTavern', { getContext: () => ({ chat: [], getCurrentChatId: () => chatId, chatMetadata: chats[chatId],
-    updateChatMetadata: (entry: Record<string, unknown>) => { chats[chatId] = { ...chats[chatId], ...entry } }, saveMetadata: save }) })
+    updateChatMetadata: (entry: Record<string, unknown>) => { chats[chatId] = { ...chats[chatId], ...entry } }, saveMetadata: save, characterId: 0, characters: [{ name: 'Role', avatar: 'role.png' }], getRequestHeaders: () => ({}) }) })
   const host = { getCharacterName: () => '角色', getChatContext: () => ({ chatId }) } as AppHost
   return { host, chats, save, switch: () => { chatId = chatId === 'A' ? 'B' : 'A' } }
 }

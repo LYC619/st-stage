@@ -193,6 +193,8 @@ export function installWebStorySandbox(getCharacterName: () => string) {
       await new Promise(resolve => setTimeout(resolve, 260))
       const sys = messages[0]?.content || ''
       const usr = messages[1]?.content || ''
+      if (sys.includes('你是约定中的联系人')) return JSON.stringify({ text: '还记得咱们今天的约定吗？等你有空，给我捎个话。' })
+      if (sys.includes('提取尚未完成的约定候选')) return JSON.stringify({ candidates: [] })
       if (!jsonMode || sys.includes('UpdateVariable')) {
         return `<UpdateVariable>\n_.set('时间.显示', '2026年11月22日 入夜 19:15 · 初雪渐密');\n_.set('位置.细节', '茶香袅袅，窗外广场亮起了温炉节的暖黄灯串');\n</UpdateVariable>`
       }

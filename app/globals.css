@@ -8,6 +8,9 @@
 @import '../st-extension/styles/45-apps-system.css';
 @import '../st-extension/styles/50-apps-story.css';
 @import '../st-extension/styles/60-wechat.css';
+@import '../st-extension/styles/gallery.css';
+@import '../st-extension/styles/appointments.css';
+@import '../st-extension/styles/story-journal.css';
 
 @custom-variant dark (&:is(.dark *));
 

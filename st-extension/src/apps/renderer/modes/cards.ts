@@ -1,6 +1,7 @@
 import type { RendererModeDeps, RendererMount } from '../runtime'
 import type { CardsRenderBlock, ChoiceCard } from '../types'
 import { t } from '../../../../../core/i18n'
+import type { BranchPreview } from '../branches'
 
 /** 创建只写 textContent 的卡片文本节点。 */
 function textElement(tag: string, className: string, text: string): HTMLElement {
@@ -51,11 +52,71 @@ export function mountCardsMode(root: HTMLElement, block: CardsRenderBlock, deps:
   status.setAttribute('role', 'status')
   status.setAttribute('aria-live', 'polite')
   const reset = document.createElement('button'); reset.type = 'button'; reset.className = 'st-render-cards-reset'; reset.textContent = t('cardChoices.reset', '清除记住的选择')
-  section.append(title, note, grid, reset, status)
+  const generate = document.createElement('button'), cancel = document.createElement('button'), retrySave = document.createElement('button'), clear = document.createElement('button')
+  generate.type = cancel.type = retrySave.type = clear.type = 'button'
+  generate.className = 'st-render-branches-generate'; generate.textContent = '推演全部分支（请求一次 AI）'; generate.hidden = !deps.generateBranches
+  cancel.textContent = '取消推演'; cancel.hidden = true; retrySave.textContent = '重试保存分支'; retrySave.hidden = true
+  clear.textContent = '清除生成的分支'; clear.hidden = true
+  section.append(title, note, generate, cancel, retrySave, clear, grid, reset, status)
   root.replaceChildren(section)
 
   const cards = new Map(block.cards.map((card) => [card.id, card]))
-  let destroyed = false
+  let destroyed = false, saving = false
+  let controller: AbortController | undefined, pending: BranchPreview[] | undefined
+  const current = () => !destroyed && root.isConnected && (!deps.choiceMemory || deps.choiceMemory.isCurrent())
+  function showBranches(branches: BranchPreview[]) {
+    for (const article of grid.querySelectorAll<HTMLElement>('.st-render-card')) {
+      article.querySelector('.st-render-card-branch')?.remove()
+      const id = article.dataset.cardId, text = branches.find(item => item.id === id)?.text ?? block.cards.find(card => card.id === id)?.branch
+      if (!text) continue
+      const details = document.createElement('details'); details.className = 'st-render-card-branch'
+      details.append(textElement('summary', '', '预览可能的分支'), textElement('p', '', text)); article.append(details)
+    }
+    clear.hidden = branches.length === 0
+  }
+  function setSaving(value: boolean) {
+    saving = value
+    const busy = saving || !!controller
+    for (const button of section.querySelectorAll('button')) button.disabled = busy
+    cancel.disabled = saving
+    reset.disabled = busy || remembered === null
+  }
+  async function saveBranches(branches: BranchPreview[]) {
+    if (saving) return
+    if (!current()) { status.textContent = '聊天或消息已变化，未保存分支。'; return }
+    showBranches(branches)
+    setSaving(true); status.textContent = '正在保存分支…'
+    try {
+      const result = await deps.choiceMemory?.writeBranches?.(branches)
+      if (!current()) return
+      if (result && !result.ok) { pending = branches; retrySave.hidden = false; status.textContent = result.error; return }
+      pending = undefined; retrySave.hidden = true
+      status.textContent = result ? (branches.length ? '分支已保存；这些只是可能的发展。' : '已清除生成的分支。') : '分支仅保留在本次打开中，当前消息没有可恢复的身份。'
+    } catch (error) {
+      if (current()) { pending = branches; retrySave.hidden = false; status.textContent = error instanceof Error ? error.message : '保存分支失败，请重试。' }
+      console.warn('[st-stage] 保存分支失败', error)
+    } finally { setSaving(false) }
+  }
+  showBranches(deps.choiceMemory?.readBranches?.() ?? [])
+  generate.onclick = async () => {
+    if (!current() || saving || controller || !deps.generateBranches) return
+    const task = new AbortController(); controller = task; setSaving(false); cancel.hidden = false; retrySave.hidden = true
+    status.textContent = '正在推演各个选项…'
+    const timeout = window.setTimeout(() => task.abort(new Error('推演超时，请重试。')), 90_000)
+    try {
+      const branches = await deps.generateBranches(block, task.signal)
+      task.signal.throwIfAborted()
+      if (current()) await saveBranches(branches)
+    } catch (error) {
+      if (current()) status.textContent = task.signal.aborted ? (task.signal.reason instanceof Error ? task.signal.reason.message : '已取消推演。') : error instanceof Error ? error.message : '推演失败，请重试。'
+    } finally {
+      window.clearTimeout(timeout)
+      if (controller === task) { controller = undefined; setSaving(false); cancel.hidden = true; retrySave.hidden = !pending }
+    }
+  }
+  cancel.onclick = () => controller?.abort('cancelled')
+  retrySave.onclick = () => { if (pending) void saveBranches(pending) }
+  clear.onclick = () => { void saveBranches([]) }
   let remembered = deps.choiceMemory?.read() ?? null
   function showRemembered() {
     for (const element of grid.querySelectorAll<HTMLElement>('.st-render-card')) {
@@ -66,10 +127,18 @@ export function mountCardsMode(root: HTMLElement, block: CardsRenderBlock, deps:
     }
     reset.disabled = remembered === null
   }
-  function remember(id: string | null): boolean {
-    const result = deps.choiceMemory?.write(id)
-    if (result && !result.ok) { status.textContent = result.error; status.className = 'st-render-cards-status st-render-cards-status-error'; return false }
-    remembered = id; showRemembered(); return true
+  async function remember(id: string | null): Promise<boolean> {
+    setSaving(true); status.textContent = '正在保存选择…'
+    try {
+      const result = await deps.choiceMemory?.write(id)
+      if (!current()) return false
+      if (result && !result.ok) { status.textContent = result.error; status.className = 'st-render-cards-status st-render-cards-status-error'; return false }
+      remembered = id; showRemembered(); return true
+    } catch (error) {
+      console.warn('[st-stage] 保存选择失败', error)
+      if (current()) status.textContent = error instanceof Error ? error.message : '保存选择失败，请重试。'
+      return false
+    } finally { setSaving(false) }
   }
   showRemembered()
   if (remembered) status.textContent = t('cardChoices.restored', '已恢复上次记住的选择；未写入输入框。')
@@ -84,19 +153,19 @@ export function mountCardsMode(root: HTMLElement, block: CardsRenderBlock, deps:
   }
 
   /** 处理卡片命令并仅在草稿写入成功后更新单选视觉状态。 */
-  function onClick(event: MouseEvent): void {
-    if (destroyed || !(event.target instanceof Element)) return
+  async function onClick(event: MouseEvent): Promise<void> {
+    if (destroyed || saving || controller || !(event.target instanceof Element)) return
     const button = event.target.closest<HTMLButtonElement>('.st-render-card-select, .st-render-card-remember, .st-render-cards-reset')
     if (!button || !root.contains(button)) return
     if (deps.choiceMemory && !deps.choiceMemory.isCurrent()) { status.textContent = t('cardChoices.stale', '聊天或消息已变化，请重新打开当前消息。'); return }
     if (button === reset) {
-      if (remember(null)) { setSelected(null); status.textContent = t('cardChoices.cleared', '已清除选择；输入框和聊天记录保持原样。') }
+      if (await remember(null)) { setSelected(null); status.textContent = t('cardChoices.cleared', '已清除选择；输入框和聊天记录保持原样。') }
       return
     }
     const card = cards.get(button.dataset.cardId ?? '')
     if (!card) return
     if (button.classList.contains('st-render-card-remember')) {
-      if (remember(card.id)) {
+      if (await remember(card.id)) {
         status.className = 'st-render-cards-status st-render-cards-status-success'
         status.textContent = deps.choiceMemory ? t('cardChoices.saved', '选择已保存；未写入输入框。') : t('cardChoices.local', '选择仅在本次打开时保留，当前消息缺少可用于恢复的身份。')
       }
@@ -110,7 +179,7 @@ export function mountCardsMode(root: HTMLElement, block: CardsRenderBlock, deps:
       return
     }
     setSelected(card.id)
-    if (deps.choiceMemory && !remember(card.id)) return
+    if (deps.choiceMemory && !await remember(card.id)) return
     status.className = 'st-render-cards-status st-render-cards-status-success'
     status.textContent = `${t('cardChoices.inserted', '已填入，请检查后发送：')}${card.title}`
   }
@@ -120,6 +189,8 @@ export function mountCardsMode(root: HTMLElement, block: CardsRenderBlock, deps:
     destroy() {
       if (destroyed) return
       destroyed = true
+      controller?.abort('closed')
+      generate.onclick = cancel.onclick = retrySave.onclick = clear.onclick = null
       root.removeEventListener('click', onClick)
     },
   }

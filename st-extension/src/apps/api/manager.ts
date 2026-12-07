@@ -17,6 +17,7 @@ export function createApiManager(deps: ApiManagerDeps): ApiManager {
   let backdrop: HTMLElement | null = null; let body: HTMLElement | null = null; let draft: ProfileDraft | null = null; let editingId: string | null = null; let notice = ''
   let focus: ReturnType<typeof manageDialogFocus> | null = null
   let stopViewport: (() => void) | null = null
+  let modelRequest = 0
   function applyBackdropSize() {
     if (!backdrop) return
     const viewport = fixedViewport()
@@ -85,6 +86,11 @@ export function createApiManager(deps: ApiManagerDeps): ApiManager {
   function buildEditor(): HTMLElement {
     const box = section(draft ? (editingId ? `编辑：${draft.name || '未命名'}` : '新增连接档案') : '档案编辑')
     if (!draft) { desc(box, '选择上方档案进行编辑，或添加一个新档案。'); return box }
+    // Invalidate before blur as well: a late response must not re-render away
+    // the user's in-progress URL/key/model edit on the same draft object.
+    const edited = () => { modelRequest++ }
+    box.addEventListener('input', edited)
+    box.addEventListener('change', edited)
     const d = draft; if (notice) { desc(box, notice); notice = '' }
     box.append(textRow('档案名称', d.name, '例如：主力 Claude', (value) => { d.name = value }))
     box.append(selectRow('API 大类', d.mainApi, MAIN_API_OPTIONS, (value) => { d.mainApi = value as MainApi; d.source = getSource(value, '').id; d.url = ''; d.model = ''; d.secretId = ''; render() }))
@@ -120,10 +126,12 @@ export function createApiManager(deps: ApiManagerDeps): ApiManager {
   }
 
   async function importCurrent(): Promise<void> {
-    const target = draft; if (!target) return; if (!target) return
+    const target = draft; if (!target) return
+    modelRequest++
     const current = await readConnection()
     if (!backdrop || draft !== target) return
     if (!current) { notice = '未检测到 SillyTavern 运行时。'; return render() }
+    modelRequest++
     target.mainApi = current.mainApi as MainApi; target.source = current.source; target.url = current.url; target.model = current.model; target.settings = { ...current.settings }; target.secretId = current.secretId
     if (current.key) target.key = current.key
     target.secretMode = current.secretMode
@@ -132,18 +140,20 @@ export function createApiManager(deps: ApiManagerDeps): ApiManager {
   }
 
   async function loadModels(value: ProfileDraft): Promise<void> {
+    const request = ++modelRequest
     if (!normalizeUrl(value.url)) { notice = '请先填写接口地址。'; return render() }
     const target = draft; if (!target) return
+    const valid = () => backdrop !== null && draft === target && request === modelRequest
     try {
       const models = await fetchModels({ ...value })
-      if (!backdrop || draft !== target) return
+      if (!valid()) return
       const selected = window.prompt(`可用模型：\n${models.join('\n')}\n\n请输入要使用的模型 ID：`, value.model || models[0])
-      if (selected && backdrop && draft === target) target.model = selected
+      if (selected && valid()) target.model = selected
     } catch (error) {
-      if (!backdrop || draft !== target) return
+      if (!valid()) return
       notice = `获取模型失败：${error instanceof Error ? error.message : String(error)}`
     }
-    if (backdrop && draft === target) render()
+    if (valid()) render()
   }
 
   function buildHelp(): HTMLElement {

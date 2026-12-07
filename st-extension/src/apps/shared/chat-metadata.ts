@@ -14,6 +14,7 @@ export function isStorySwitchedError(error: unknown): boolean {
 }
 
 export interface MetadataContext {
+  groupId?: string | number
   name1?: string; chatMetadata?: Record<string, unknown>; getCurrentChatId?: () => string | number | undefined
   chatId?: string | number
   updateChatMetadata?: (entry: Record<string, unknown>, reset: boolean) => void
@@ -25,6 +26,7 @@ export function storyIdentity(host: AppHost): string {
   const native = metadataContext(), context = host.getChatContext?.()
   const currentId = typeof native.getCurrentChatId === 'function' ? native.getCurrentChatId() : undefined
   const id = String(currentId ?? context?.chatId ?? native.chatId ?? '')
+  if (native.groupId != null && native.groupId !== '') return `group:${String(native.groupId)}::${id}`
   return `${stableCharacterKey(host.getCharacterCard?.()) ?? host.getCharacterName()}::${id}`
 }
 

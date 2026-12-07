@@ -16,6 +16,7 @@
  */
 
 import { t } from '../../../../core/i18n'
+import { onStoryEvent } from '../shared/story-events'
 
 import { extractStatRootFrom, getNested, setNested, deleteNested, isPlainObject, isTupleLeaf } from '../variable-tree'
 
@@ -311,7 +312,8 @@ async function writeHelper(scope: MvuScope, mutate: (vars: Record<string, unknow
 export function subscribeVarEvents(handler: () => void): () => void {
   const st = getST()
   const es = st?.eventSource
-  if (!es) return () => {}
+  const offStory = onStoryEvent(event => { if (event.type === 'story-apps-restored') handler() })
+  if (!es) return offStory
   const mvu = getMvu()
   const names = new Set<string>([
     mvu?.events?.VARIABLE_UPDATE_ENDED ?? 'mag_variable_update_ended',
@@ -334,6 +336,7 @@ export function subscribeVarEvents(handler: () => void): () => void {
     })
   }
   return () => {
+    offStory()
     for (const off of offs) off()
   }
 }

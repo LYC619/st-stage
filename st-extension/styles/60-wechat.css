@@ -150,3 +150,12 @@
   .wt-moments-cover{padding:6px 14px}.wt-moments-cover h2{font-size:15px}.wt-moments-cover p{display:none}
   .wechat-root #wt-bottom-nav button{min-height:40px;flex-direction:row;gap:5px}.wt-nav-icon{font-size:18px}
 }
+.wt-compose-field { position: relative; }
+.wt-mention-suggestions {
+  position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; z-index: 8;
+  max-height: 200px; overflow-y: auto; border: 1px solid var(--so-border, #888); border-radius: 8px;
+  background: var(--so-shell-bg, #222); color: var(--so-text, #fff); box-shadow: 0 4px 16px #0005;
+}
+.wt-mention-suggestions[hidden] { display: none; }
+.wt-mention-suggestions button { display: block; width: 100%; padding: 10px; text-align: left; border: 0; background: transparent; color: inherit; }
+.wt-mention-suggestions button[aria-selected=true] { background: var(--so-accent-bg, #555); }

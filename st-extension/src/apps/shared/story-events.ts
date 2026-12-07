@@ -4,6 +4,10 @@
  */
 
 export type StoryEventPayload =
+  | { type: 'story-apps-restored' }
+  | { type: 'journal-updated' }
+  | { type: 'appointments-updated' }
+  | { type: 'appointment-letter'; contactId: string; summary: string }
   | { type: 'story-date-changed'; date: string }
   | { type: 'story-state-updated'; summary?: string; highlights?: string[] }
   | { type: 'theater-updated'; summary: string; tab?: 'square' | 'forum' | 'live' | 'diary' }
@@ -17,6 +21,9 @@ export interface AppDeepLink {
   date?: string
   role?: string
   contactName?: string
+  contactId?: string
+  entryCode?: string
+  clueId?: string
   openSettings?: boolean
 }
 

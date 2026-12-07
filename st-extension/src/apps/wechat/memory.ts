@@ -7,6 +7,7 @@ import { storyToday } from '../shared/story-date'
 import { readChronicleData } from '../chronicle/store'
 import { chronicleOverview } from '../chronicle/inject'
 import { readCalendar, readTodayCalendarSummary } from '../chronicle/calendar'
+import { journalContext, strictKnowledge } from '../story-journal/context'
 export { storyIdentity } from '../shared/chat-metadata'
 
 type RecordValue = Record<string, unknown>
@@ -85,6 +86,19 @@ function activeEntry(entry: RecordValue, search: string, filename: string, tags:
  * `bookCache` lets the participants of one group round (or one Moments batch) share a single read per worldbook.
  * Callers create it per task, so later sends always see current worldbook edits.
  */
+export function applyJournalMemory(host: AppHost, scope: ConversationScope): void {
+  const publicRequest = scope.scopeKey === 'theater' || scope.scopeKey.startsWith('moment:')
+  const contactId = scope.contactId || stableCharacterKey(scope.card) || ''
+  if (!publicRequest && !scope.group && contactId) scope.contactId = contactId
+  const viewers = publicRequest ? [] : scope.group ? scope.group.members.map(member => member.id) : [contactId].filter(Boolean)
+  scope.journalText = journalContext(host, viewers)
+  scope.strictKnowledge = strictKnowledge(host)
+  if (scope.strictKnowledge) {
+    scope.stRecentMessages = []; scope.chronicleText = ''; scope.calendarText = ''; scope.loreText = ''
+    scope.card = { name: scope.characterName }; scope.externalState = { source: 'none' }
+  }
+}
+
 export async function readStoryMemory(host: AppHost, scope: ConversationScope, profile: WeChatProfile, signal: AbortSignal,
   snapshot = captureStory(host), query = '', loadSettings: () => Promise<WorldSettings> = worldSettings,
   bookCache?: Map<string, Promise<unknown>>): Promise<ConversationScope> {
@@ -96,6 +110,8 @@ export async function readStoryMemory(host: AppHost, scope: ConversationScope, p
   check()
   const memory: ConversationScope = { ...scope, storySource: snapshot.name,
     stRecentMessages: profile.contextMessageCount > 0 ? snapshot.messages.slice(-profile.contextMessageCount) : [], loreText: '', memoryWarnings: [] }
+  applyJournalMemory(host, memory)
+  if (memory.strictKnowledge) return memory
   const chronicles = readChronicleData().entries
   const cal = readCalendar()
   const hasCalendar = cal.days.length > 0 || Boolean(cal.notes && Object.keys(cal.notes).length > 0)
@@ -185,6 +201,8 @@ export async function readStoryMemory(host: AppHost, scope: ConversationScope, p
 export function formatStoryMemory(scope: ConversationScope): string {
   const history = scope.stRecentMessages?.map(msg => `${'name' in msg ? msg.name : msg.sender}: ${msg.text}`).join('\n').slice(-16000)
   return [
+    scope.journalText ? `【按知情范围提供的故事手帐】\n${scope.journalText}` : '',
+    scope.appointmentText && !scope.group ? `【你与玩家的约定和共同回忆】\n${scope.appointmentText}\n仅用于你们的私聊；提醒不是已经发生的经历。` : '',
     scope.calendarText ? `【今日风物与日程】\n${scope.calendarText}` : '',
     scope.chronicleText ? `【过去的剧情纪要】\n${scope.chronicleText}` : '',
     history ? `【酒馆主线背景 · ${scope.storySource || '当前主聊天'}】\n${history}\n以上是故事背景，区分人物身份与亲历；不要把其他角色的行为当成自己的经历。` : '',

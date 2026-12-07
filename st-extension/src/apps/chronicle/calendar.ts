@@ -1,7 +1,8 @@
 // Rules copied from 玉子手机 tables/sources/小剧场2.1/05-小日历表.md; dates are supplied by shared/story-date.
 import type { AppHost } from '../../../../core/phone-registry'
 import { stableCharacterKey } from '../../../../core/character-identity'
-import { readChatMetadata, storyIdentity, writeChatMetadata } from '../shared/chat-metadata'
+import { storyIdentity } from '../shared/chat-metadata'
+import { readVerifiedChatMetadata, updateVerifiedChatMetadata } from '../shared/verified-chat-metadata'
 import { formatStoryDate, parseSpanEnd } from '../shared/story-date'
 import { getStoryAiConfig, requestChat } from '../shared/story-ai'
 import { emitStoryEvent } from '../shared/story-events'
@@ -74,7 +75,7 @@ export function normalizeCalendar(value: unknown): CalendarData {
   }
 }
 
-export function readCalendar(): CalendarData { return normalizeCalendar(readChatMetadata(CALENDAR_KEY)) }
+export function readCalendar(): CalendarData { return normalizeCalendar(readVerifiedChatMetadata(CALENDAR_KEY)) }
 
 export function readTodayCalendarSummary(today: Date | null): string {
   if (!today) return ''
@@ -95,26 +96,22 @@ export function readTodayCalendarSummary(today: Date | null): string {
 }
 
 export async function saveCalendarNote(host: AppHost, date: string, note: string): Promise<boolean> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
+  if (!parseSpanEnd(date) || date.length !== 10) return false
   const key = storyIdentity(host)
-  const current = readCalendar()
-  const notes = { ...(current.notes ?? {}) }
   const clean = note.trim().slice(0, 200)
-  if (clean) notes[date] = clean
-  else delete notes[date]
-  const payload: CalendarData = {
-    v: 1,
-    days: current.days,
-    ...(Object.keys(notes).length ? { notes } : {}),
-  }
-  const ok = await writeChatMetadata(host, key, CALENDAR_KEY, payload)
-  if (ok) {
+  await updateVerifiedChatMetadata(host, key, CALENDAR_KEY, '日历备忘', () => {
+    const current = readCalendar(), notes = { ...current.notes }
+    if (clean) notes[date] = clean
+    else delete notes[date]
+    return { ...current, notes }
+  })
+  if (key === storyIdentity(host)) {
     emitStoryEvent({
       type: 'calendar-updated',
       summary: clean ? `已记下 ${date} 约定：${clean}` : `已清除 ${date} 约定`,
     })
   }
-  return ok
+  return true
 }
 
 export function calendarGap(today: Date, data: CalendarData) {

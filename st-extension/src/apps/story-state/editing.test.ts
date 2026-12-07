@@ -11,7 +11,8 @@ async function fixture() {
   const listeners = new Set<() => void>()
   const chats: Record<string, Record<string, unknown>> = { A: { [META_KEY]: { v: 1, stat_data: { 背包: [{ id: 'potion', 名称: 'Potion', 数量: 1 }, { id: 'ticket', 名称: 'Ticket', 数量: 1 }], 任务: [{ id: 'quest', 标题: 'Find cat', 状态: '进行中' }] } } }, B: {} }
   const save = vi.fn(async () => {})
-  vi.stubGlobal('SillyTavern', { getContext: () => ({ chatId, chatMetadata: chats[chatId], saveMetadata: save }) })
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => [{ chat_metadata: structuredClone(chats[chatId]) }] })))
+  vi.stubGlobal('SillyTavern', { getContext: () => ({ chatId, chatMetadata: chats[chatId], saveMetadata: save, characterId: 0, characters: [{ name: 'Role', avatar: 'role.png' }], getRequestHeaders: () => ({}) }) })
   const ctx = { getSettings: () => ({ apps: {} }), getAppData: () => undefined, getCharacterName: () => 'Role',
     getChatContext: () => ({ chatId }), injectPrompt: vi.fn(), onMessageReceived: () => vi.fn(),
     onCharacterChanged: (fn: () => void) => { listeners.add(fn); return () => listeners.delete(fn) },
@@ -42,6 +43,32 @@ describe('local state editing', () => {
     expect(f.chats.A[META_KEY]).toMatchObject({ stat_data: { 背包: [
       { 数量: 2 }, { 名称: 'Ticket', 数量: 1 }, { 名称: 'Key', 稀有度: 'Rare', 描述: 'Old tower' },
     ] } })
+    await vi.waitFor(() => {
+      const current = f.container.querySelectorAll<HTMLInputElement>('.ss-quick-edit input')
+      expect(current[0].value).toBe('Key')
+      expect(current[2].value).toBe('Unsubmitted rarity')
+      expect(current[3].value).toBe('Unsubmitted description')
+    })
+  })
+
+  it('keeps unrelated and failed drafts across saves and tab changes, clearing only a successful unchanged form', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const f = await fixture()
+    const name = () => f.container.querySelector<HTMLInputElement>('.ss-quick-edit input')!
+    const add = () => Array.from(f.container.querySelectorAll('button')).find(button => button.textContent === '放入行囊')!.click()
+    name().value = 'Unsubmitted key'
+    f.click()
+    await vi.waitFor(() => expect(f.container.querySelector('.ss-item small')?.textContent).toContain('×2'))
+    expect(name().value).toBe('Unsubmitted key')
+    f.save.mockRejectedValueOnce(new Error('Disk unavailable'))
+    add()
+    await vi.waitFor(() => expect(f.container.textContent).toContain('Disk unavailable'))
+    f.container.querySelectorAll<HTMLButtonElement>('[role=tab]')[1].click()
+    f.container.querySelectorAll<HTMLButtonElement>('[role=tab]')[2].click()
+    expect(name().value).toBe('Unsubmitted key')
+    add()
+    await vi.waitFor(() => expect(name().value).toBe(''))
+    expect(f.chats.A[META_KEY]).toMatchObject({ stat_data: { 背包: [{ 数量: 2 }, { 名称: 'Ticket' }, { 名称: 'Unsubmitted key' }] } })
   })
 
   it('keeps the second item targeted after removing the first item in a queued edit', async () => {

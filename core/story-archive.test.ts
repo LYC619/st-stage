@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultSettings } from './types'
 import { storyArchiveKey, upsertStorySprite } from './story-archive'
+import { normalizeTag, TAG_MAX_LENGTH } from './naming'
 
 describe('storyArchiveKey', () => {
   it('builds stable direct and group chat keys', () => {
@@ -79,5 +80,21 @@ describe('upsertStorySprite', () => {
     expect(tags.every((tag) =>
       tag.length > 0 && !Array.from(tag).some((char) => '<>{}[]/'.includes(char)),
     )).toBe(true)
+  })
+
+  it.each(['😀'.repeat(10), 'a' + '😀'.repeat(9) + 'b', '标题'.repeat(10)])('archives repeated long titles without losing the suffix: %s', (tag) => {
+    let settings = createDefaultSettings()
+    for (let index = 0; index < 12; index++) {
+      settings = upsertStorySprite(settings, story, { tag, url: `/user/story/${index}.webp` })
+    }
+    const tags = settings.packs[0].sprites.map(sprite => sprite.tag)
+    expect(new Set(tags).size).toBe(12)
+    expect(tags[1]).toMatch(/ 2$/)
+    expect(tags[11]).toMatch(/ 12$/)
+    for (const name of tags) {
+      expect(name.length).toBeLessThanOrEqual(TAG_MAX_LENGTH)
+      expect(normalizeTag(name)).toBe(name)
+      expect(name.isWellFormed()).toBe(true)
+    }
   })
 })

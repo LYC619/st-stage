@@ -15,7 +15,7 @@ export function createLocalEdits(host: AppHost, callbacks: {
 }) {
   let alive = true, revision = 0, queue = Promise.resolve()
   return {
-    enqueue(mutator: (working: Record<string, unknown>) => void, summary?: string): Promise<void> {
+    enqueue(mutator: (working: Record<string, unknown>) => void, summary?: string, onSaved?: () => void): Promise<void> {
       const key = storyIdentity(host), token = revision
       const valid = () => alive && token === revision && key === storyIdentity(host)
       queue = queue.then(async () => {
@@ -28,6 +28,7 @@ export function createLocalEdits(host: AppHost, callbacks: {
           const saved = await writeLocalState(host, latest, working)
           if (!valid()) return
           if (!saved) throw new Error('无法写入当前聊天记录，请确认已打开角色聊天。')
+          onSaved?.()
           await callbacks.saved(latest.state, normalize(working), summary)
         } catch (error) {
           if (!valid() || isStorySwitchedError(error)) return

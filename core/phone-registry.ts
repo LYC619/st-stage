@@ -72,7 +72,7 @@ export interface AppHost {
 /** App 收到的运行时上下文（mount）：= AppHost + UI 专属；订阅/定时器随 unmount 自动回收 */
 export interface PhoneAppContext extends AppHost {
   /** 提交核心设置（持久化 + 触发框架刷新）。常驻层不提供——无人交互不改核心设置 */
-  updateSettings(next: PluginSettings): void
+  updateSettings(next: PluginSettings, options?: { refreshApp?: boolean }): void
   /** 返回 Home 屏 */
   goHome(): void
   /**
@@ -149,7 +149,7 @@ export interface AppHostDeps extends PlatformCapabilityDeps {
 /** 构造 PhoneAppContext 的依赖（把「核心设置」与「App 私有数据」两条持久化路径分开） */
 export interface AppContextDeps extends AppHostDeps {
   /** 提交核心设置：持久化 + 触发框架刷新（立绘 refresh / Prompt 重注入 / 楼层重渲染） */
-  updateSettings(next: PluginSettings): void
+  updateSettings(next: PluginSettings, options?: { refreshApp?: boolean }): void
   /** 返回 Home 屏 */
   goHome(): void
   /** 打开全屏弹窗（平台实现收手机/回 App 的钩子） */
@@ -208,7 +208,7 @@ export function createPhoneAppContext(deps: AppContextDeps): MountedAppContext {
   const tracker = createCapabilityTracker()
   const ctx: PhoneAppContext = {
     ...createAppHost(deps, tracker),
-    updateSettings: (next) => deps.updateSettings(next),
+    updateSettings: (next, options) => deps.updateSettings(next, options),
     goHome: deps.goHome,
     openModal: (build) => deps.openModal(deps.appId, build),
     setTimeout: (fn, ms) => {

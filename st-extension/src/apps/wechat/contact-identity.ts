@@ -1,6 +1,11 @@
 import { stableCharacterKey } from '../../../../core/character-identity'
 import type { Contact } from './types'
 
+/** Encoded story/chat names can be much longer than display text. Never truncate identity. */
+export function readContactId(value: unknown): string {
+  return typeof value === 'string' && value.length <= 20000 && value.trim() === value ? value : ''
+}
+
 /** Story characters have their own identity; they never impersonate an ST avatar. */
 export function storyContactId(storyKey: string, name: string): string {
   return `story:${encodeURIComponent(storyKey)}:${encodeURIComponent(name.trim())}`

@@ -1,5 +1,8 @@
 import { safeRandomId } from '../shared/safe-runtime'
-import { clearAppBadge, consumeAppDeepLink } from '../shared/story-events'
+import { clearAppBadge, consumeAppDeepLink, onStoryEvent } from '../shared/story-events'
+import { appendAppointmentInbox, renderAppointmentMemories } from '../appointments/wechat-view'
+import { appointmentContacts } from '../appointments/contacts'
+import { appointmentContext } from '../appointments/context'
 import type { PhoneApp, PhoneAppContext, AppHost } from '../../../../core/phone-registry'
 import { manageDialogFocus } from '../../../../core/dialog-focus'
 import { resolveCharacterAvatarUrl, resolveConversationScopeSync } from './bridge'
@@ -24,6 +27,8 @@ import { createMomentsController } from './moments-controller'
 import { readStoryMemory, storyIdentity } from './memory'
 import { conversationPreview, listTime } from './list-format'
 import { latestContactState } from './moments'
+import { conversationsForStory } from './story-conversations'
+import { installMentions } from './mentions'
 import { WECHAT_VIEW } from './view'
 import type { Conversation, ChatMessage, EmojiItem, WeChatAppData } from './types'
 export { getScopedConversation } from './legacy-conversation'
@@ -51,7 +56,7 @@ function initialize(host: AppHost, entering = false): WeChatAppData {
   // preserving an existing conversation and its saved persona instead of refreshing it.
   const contactId = profileCharacterKey(current.card)
   if (entering && contactId && !data.conversations[`direct:${contactId}`]) {
-    addContactConversation(data, { id: contactId, name: current.card?.name || current.characterName, avatar: current.card?.avatar, card: current.card, kind: 'character' })
+    addContactConversation(data, { id: contactId, name: current.card?.name || current.characterName, avatar: current.card?.avatar, card: current.card, kind: 'character' }, storyIdentity(host))
   }
   migrateWeChatData(data)
   host.setAppData(data)
@@ -104,6 +109,7 @@ export function createWeChatApp(): PhoneApp {
       const feedback = el('wt-settings-feedback')
       const active = () => activeKey ? conversations[activeKey] : undefined
       const scopeFor = (conv: Conversation) => conversationScope(data, conv)
+      const mentions = installMentions(input, () => { const conv = active(); return conv && isGroup(conv) ? groupContacts(data, conv) : [] }, saveDraft)
       const profileFor = (conv?: Conversation) => resolveProfile(data.config, conv ? profileCharacterKey(scopeFor(conv).card) : null)
       const mediaFor = (conv?: Conversation) => {
         const profile = profileFor(conv)
@@ -148,7 +154,7 @@ export function createWeChatApp(): PhoneApp {
         img.src = resolveCharacterAvatarUrl(url) || DEFAULT_CONTACT_AVATAR
         img.onerror = () => { img.onerror = null; img.src = DEFAULT_CONTACT_AVATAR }; return img
       }
-      function titleFor(conv: Conversation) { return conv.title || profileFor(conv).contactName || scopeFor(conv).characterName }
+      function titleFor(conv: Conversation) { return (conv.title || profileFor(conv).contactName || scopeFor(conv).characterName) + (conv.inheritedFrom ? ' · 本分支' : '') }
       function notice(message?: string) {
         // Demo mode is a state, not an error: say what it means and offer the fix in place.
         const demo = !message && !data.config.apiKey
@@ -166,7 +172,8 @@ export function createWeChatApp(): PhoneApp {
       function renderList() {
         pruneVoices()
         list.replaceChildren()
-        const entries = Object.entries(conversations).filter(([, conv]) => !scopeFor(conv).storyKey || scopeFor(conv).storyKey === storyIdentity(ctx))
+        appendAppointmentInbox(list, ctx, openAppointmentContact)
+        const entries = conversationsForStory(data, storyIdentity(ctx)).filter(([, conv]) => !scopeFor(conv).storyKey || scopeFor(conv).storyKey === storyIdentity(ctx))
           .sort(([, a], [, b]) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
         if (!entries.length) { const empty = document.createElement('p'); empty.className = 'wt-empty'; empty.textContent = '消息列表还空着呢。点右上角「+」把酒馆里的 TA 加进通讯录，随时私聊叙旧吧。'; list.append(empty) }
         for (const [key, conv] of entries) {
@@ -187,6 +194,7 @@ export function createWeChatApp(): PhoneApp {
       }
       function syncState() {
         const conv = active(); if (!conv) return
+        renderAppointmentMemories(el<HTMLDetailsElement>('wt-appointment-memories'), ctx, isGroup(conv) ? undefined : conv.contactId)
         el('wt-contact-name').textContent = titleFor(conv)
         const members = isGroup(conv) ? groupContacts(data, conv) : []
         const states = members.map(member => ({ name: member.name, state: conv.memberStates?.[member.id] }))
@@ -210,6 +218,7 @@ export function createWeChatApp(): PhoneApp {
         el('wt-chat-status').hidden = el('wt-chat-tools').hidden && el('wt-typing-badge').hidden && el('wt-recovery').hidden
       }
       function openConversation(key: string) {
+        mentions.close()
         if (!conversations[key]) return
         const storyKey = scopeFor(conversations[key]).storyKey
         if (storyKey && storyKey !== storyIdentity(ctx)) { notice('这位联系人属于另一个故事，请先切回对应的主聊天。'); return }
@@ -219,11 +228,20 @@ export function createWeChatApp(): PhoneApp {
         input.value = conversations[key].draft || ''; persist(); renderMessages(); syncState(); notice()
         input.focus({ preventScroll: true })
       }
+      function openAppointmentContact(id: string) {
+        const contact = appointmentContacts(ctx).find(item => item.id === id)
+        if (!contact) { notice('这位联系人已不在当前通讯录中，请先添加后再查看来信。'); return }
+        try {
+          const conv = addContactConversation(data, contact, storyIdentity(ctx)); persist(); openConversation(conv.scopeKey!)
+          el<HTMLDetailsElement>('wt-appointment-memories').open = true
+        } catch (error) { console.warn('[st-stage] 打开约定联系人失败', error); notice('打开联系人失败，请重试。') }
+      }
       function showList() {
         showPage(navigation.page())
         container.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus({ preventScroll: true })
       }
       function showPage(page: WeChatPage) {
+        mentions.close()
         voiceInput.textMode(); saveDraft(); closeDialog(false); closeDrawer(false); activeKey = null
         navigation.show(page); social.sync(); renderList(); renderAddressBook(); notice()
         if (page === 'moments') social.refresh()
@@ -239,13 +257,13 @@ export function createWeChatApp(): PhoneApp {
           button.append(picture, copy); button.onclick = open; directory.append(button); return button
         }
         heading('群聊')
-        const groups = Object.values(conversations).filter(isGroup)
+        const groups = conversationsForStory(data, storyIdentity(ctx)).map(([, conv]) => conv).filter(isGroup)
         for (const group of groups) row(group.title, `${group.memberIds.length} 位成员`, conversationAvatar(group), () => openConversation(group.scopeKey!))
         if (!groups.length) { const hint = document.createElement('p'); hint.className = 'wt-hint'; hint.style.padding = '0 14px'; hint.textContent = '点击右上角 + 发起群聊'; directory.append(hint) }
         heading('好友')
         for (const contact of Object.values(data.contacts ?? {}).filter(item => contactBelongsToStory(item, storyIdentity(ctx))).sort((a, b) => a.name.localeCompare(b.name))) {
           // Like a WeChat signature line: the character's latest known status, when there is one.
-          const button = row(contact.name, latestContactState(data, contact.id).currentStatus ?? '', avatar(contact.avatar ?? contact.card?.avatar), () => { const conv = addContactConversation(data, contact); persist(); openConversation(conv.scopeKey!) })
+          const button = row(contact.name, latestContactState(data, contact.id, storyIdentity(ctx)).currentStatus ?? '', avatar(contact.avatar ?? contact.card?.avatar), () => { const conv = addContactConversation(data, contact, storyIdentity(ctx)); persist(); openConversation(conv.scopeKey!) })
           button.dataset.friend = contact.id
         }
       }
@@ -343,6 +361,7 @@ export function createWeChatApp(): PhoneApp {
         preview: async (profile, signal) => {
           const conv = active(), scope = conv ? scopeFor(conv) : { scopeKey: '', characterName: '所选联系人', externalState: { source: 'none' as const } }
           const memory = await readStoryMemory(ctx, scope, profile, AbortSignal.any([signal, AbortSignal.timeout(15000)]))
+          if (conv && !isGroup(conv)) memory.appointmentText = appointmentContext(ctx, conv.contactId || '')
           return new WeChatPipeline({ profile }, applyAssetProfile(PLAYER_EMOJIS, 'player', profile), applyAssetProfile(CONTACT_EMOJIS, 'contact', profile), applyAssetProfile(CONTACT_PHOTOS, 'photo', profile))
             .buildSystemPrompt(conv?.state ?? { mood: 0, interest: 0, money: 0, contactLocation: '', playerLocation: '' }, new Date().toLocaleTimeString(), memory) + (memory.memoryWarnings?.length ? '\n读取提示：' + memory.memoryWarnings.join(' ') : '')
         },
@@ -380,6 +399,7 @@ export function createWeChatApp(): PhoneApp {
       el('wt-cancel-reply').onclick = () => { const conv = active(); if (conv) pending.cancel(conv) }
       el('wt-retry-reply').onclick = () => { const conv = active(); if (conv) void pending.retry(conv) }
       async function send(content: string, type: ChatMessage['type'] = 'text', emojiSource: 'player' | 'contact' = 'player', note?: string) {
+        mentions.close()
         const target = active(), key = activeKey
         if (!target || !key || !content.trim()) return
         if (pending.has(key)) { notice('此会话正在回复，可先切换到其他会话。'); return }
@@ -470,7 +490,7 @@ export function createWeChatApp(): PhoneApp {
             try {
               const loaded = await loadContact(ctx, item.id)
               if (!alive || request !== selecting || currentDialog?.id !== 'wt-contacts-modal') return
-              const conv = addContactConversation(data, loaded); persist(); openConversation(conv.scopeKey!)
+              const conv = addContactConversation(data, loaded, storyIdentity(ctx)); persist(); openConversation(conv.scopeKey!)
             } catch (error) { if (alive && request === selecting) el('wt-contact-feedback').textContent = (error as Error).message }
             finally { if (alive && btn.isConnected) btn.disabled = false }
           }; options.append(btn)
@@ -483,14 +503,22 @@ export function createWeChatApp(): PhoneApp {
         social.cancelMoment()
         for (const conv of Object.values(conversations)) if (pending.has(conv.scopeKey!)) pending.cancel(conv)
         if (active() && scopeFor(active()!).storyKey && scopeFor(active()!).storyKey !== storyIdentity(ctx)) showList()
-        else { renderList(); renderAddressBook() }
+        else { renderList(); renderAddressBook(); if (active()) syncState() }
         if (currentDialog?.id === 'wt-contacts-modal') renderContacts()
+      })
+      const offAppointments = onStoryEvent(event => {
+        if (!alive || (event.type !== 'appointments-updated' && event.type !== 'journal-updated')) return
+        renderList()
+        const conv = active()
+        if (conv) renderAppointmentMemories(el<HTMLDetailsElement>('wt-appointment-memories'), ctx, isGroup(conv) ? undefined : conv.contactId)
       })
       clearAppBadge('wechat-sister')
       navigation.show('chats'); renderList(); renderAddressBook(); notice(); syncMoments(); void background?.trigger()
       const deepLink = consumeAppDeepLink('wechat-sister')
       if (deepLink?.openSettings) {
         openSettings(false, true)
+      } else if (deepLink?.contactId) {
+        openAppointmentContact(deepLink.contactId)
       } else if (deepLink?.contactName) {
         const wanted = deepLink.contactName.trim().slice(0, 100), sourceStory = storyIdentity(ctx)
         const valid = () => alive && sourceStory === storyIdentity(ctx)
@@ -515,7 +543,7 @@ export function createWeChatApp(): PhoneApp {
           const key = `direct:${contact.id}`, existing = conversations[key]
           if (existing) { openConversation(key); return }
           const oldContact = data.contacts?.[contact.id]
-          const conv = addContactConversation(data, contact)
+          const conv = addContactConversation(data, contact, storyIdentity(ctx))
           try { persist() }
           catch (error) {
             delete conversations[key]
@@ -539,10 +567,11 @@ export function createWeChatApp(): PhoneApp {
         return false
       }
       cleanup = () => {
+        mentions.destroy()
         stepBack = undefined; resize?.disconnect()
         voiceInput.dispose(); saveDraft(); alive = false; selecting++; closeDialog(false); unsubscribe()
         pending.destroy(); social.destroy()
-        navigation.destroy(); offMoments?.()
+        navigation.destroy(); offMoments?.(); offAppointments()
         for (const entries of voices.values()) for (const entry of entries.values()) entry.view.dispose()
         voices.clear()
       }

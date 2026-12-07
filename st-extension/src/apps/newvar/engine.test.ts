@@ -179,11 +179,12 @@ describe('applyOps — schema 门禁', () => {
     ])
     expect(r.state.状态).toEqual({ 心情: '平静' })
   })
-  it('remove 后可由快照默认值归一化恢复该叶子', () => {
+  it('已初始化路径的 remove 不被默认值补回，旧快照仍兼容默认值补齐', () => {
     const removed = applyOps(base, [{ op: 'remove', path: '状态.体力' }], schema).state
-    const normalized = fillDefaults(removed, schema)
+    const normalized = fillDefaults(removed, schema, schema.variables.map(def => def.key))
 
-    expect(normalized.状态).toEqual({ 体力: 100, 心情: '平静' })
+    expect(normalized.状态).toEqual({ 心情: '平静' })
+    expect(fillDefaults(removed, schema).状态).toEqual({ 体力: 100, 心情: '平静' })
   })
   it('直接传入危险路径时拒绝操作', () => {
     const r = applyOps(base, [{ op: 'remove', path: '__proto__.polluted' }], schema)

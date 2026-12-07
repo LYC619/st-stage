@@ -9,6 +9,7 @@ import { getLastMessageId, readVariables, subscribeVarEvents } from './apps/mvu/
 import {
   PhoneAppRegistry,
   createPhoneAppContext,
+  createAppHost,
   installRegisterQueue,
   runAppSetup,
   type AppHostDeps,
@@ -41,6 +42,9 @@ import { createComposerBridge } from './apps/renderer/composer'
 import { createApiManager } from './apps/api/manager'
 import { API_APP_ID, sanitizeAppData } from './apps/api/core'
 import { CARD_CHOICES_APP_ID, createChoicePersistence } from './apps/renderer/choices'
+import { generateBranches } from './apps/renderer/branches'
+import { updateVerifiedSettingsApps } from './apps/shared/verified-settings'
+import { storyIdentity } from './apps/shared/chat-metadata'
 import { beginExtensionLifecycle, runWhenDomReady } from './lifecycle'
 import { buildRoleSummary, type ExternalVariableStatus } from './role-summary'
 import { registerPhoneCommand } from './slash-commands'
@@ -234,9 +238,9 @@ async function init(lifecycle: CapabilityTracker): Promise<void> {
   function createAppContext(appId: string, goHome: () => void) {
     return createPhoneAppContext({
       ...createHostDeps(appId),
-      updateSettings: (next) => {
+      updateSettings: (next, options) => {
         updateSettings(next)
-        phone.refreshApp?.(appId)
+        if (options?.refreshApp !== false) phone.refreshApp?.(appId)
       },
       goHome,
       openModal: (id, build) => {
@@ -356,6 +360,8 @@ async function init(lifecycle: CapabilityTracker): Promise<void> {
     phone.refreshHome()
     if (event.type === 'theater-updated') {
       phone.notifyPill?.({ icon: '🎪', text: event.summary, appId: 'theater', onActivate: () => requestOpenApp({ appId: 'theater', tab: event.tab }) })
+    } else if (event.type === 'appointment-letter') {
+      phone.notifyPill?.({ icon: '💬', text: event.summary, appId: 'wechat-sister', onActivate: () => requestOpenApp({ appId: 'wechat-sister', contactId: event.contactId }) })
     } else if (event.type === 'story-state-updated' && event.summary) {
       phone.notifyPill?.({ icon: '🎒', text: event.summary, appId: 'story-state' })
     } else if (event.type === 'chronicle-updated' && event.summary) {
@@ -409,15 +415,19 @@ async function init(lifecycle: CapabilityTracker): Promise<void> {
     getSettings: () => settings,
     inject: (prompt, depth) => adapter.injectChannel(NEWVAR_CHANNEL, prompt, depth),
   })
+  lifecycle.track(onStoryEvent(event => {
+    if (event.type === 'story-apps-restored') { syncPhoneAppearance(); newvarRuntime.onConfigChanged() }
+  }))
   lifecycle.track(() => newvarRuntime.dispose())
   lifecycle.track(() => adapter.injectChannel(NEWVAR_CHANNEL, ''))
 
   const getRendererSettings = () => normalizeRendererSettings(settings.apps[RENDERER_APP_ID])
   const composerBridge = createComposerBridge()
   lifecycle.track(() => composerBridge.dispose())
+  const choiceHost = { ...createAppHost(createHostDeps(CARD_CHOICES_APP_ID), hostTracker), updateSettings: saveSettingsOnly }
   const choicePersistence = createChoicePersistence({
     getData: () => settings.apps[CARD_CHOICES_APP_ID],
-    setData: data => saveSettingsOnly({ ...settings, apps: { ...settings.apps, [CARD_CHOICES_APP_ID]: data } }),
+    setData: data => updateVerifiedSettingsApps(choiceHost, storyIdentity(choiceHost), () => ({ [CARD_CHOICES_APP_ID]: data })),
   })
   const rendererRuntime = createRendererRuntime({
     getSettings: getRendererSettings,
@@ -437,6 +447,7 @@ async function init(lifecycle: CapabilityTracker): Promise<void> {
         return pack ? getPackCover(pack)?.url ?? null : null
       },
       insertDraft: composerBridge.insertDraft,
+      generateBranches: (block, signal) => generateBranches({ getSettings: () => settings }, block, signal),
     },
   })
   lifecycle.track(() => rendererRuntime.dispose())

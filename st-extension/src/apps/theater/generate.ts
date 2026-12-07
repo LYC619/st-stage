@@ -213,7 +213,7 @@ export async function generateTheater(
     signal,
     story,
   )
-  const recent = [
+  const recent = scope.strictKnowledge ? [] : [
     ...previous.square.slice(0, 6).map(p => p.text.slice(0, 30)),
     ...previous.forum.slice(0, 6).map(p => p.title + ' ' + p.text.slice(0, 30)),
     ...(previous.live ? [previous.live.title] : []),
@@ -227,7 +227,7 @@ export async function generateTheater(
         { role: 'system', content: buildPromptForChannel(channel) },
         {
           role: 'user',
-          content: `${formatStoryMemory(scope)}\n主角：${story.name}；玩家：${profile.playerName || '用户'}\n剧情日期：${date || '未知'}\n最近内容：${JSON.stringify(recent)}${channel === 'all' || channel === 'diary' ? `\n上一批日记：${JSON.stringify(previous.diary.slice(-5))}` : ''}`,
+          content: `${formatStoryMemory(scope)}\n主角：${story.name}；玩家：${profile.playerName || '用户'}\n剧情日期：${date || '未知'}\n最近内容：${JSON.stringify(recent)}${!scope.strictKnowledge && (channel === 'all' || channel === 'diary') ? `\n上一批日记：${JSON.stringify(previous.diary.slice(-5))}` : ''}`,
         },
       ],
       signal,

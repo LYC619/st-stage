@@ -6,6 +6,7 @@ import { appButton, el, foldSection, hintField, numberRow, toggleRow } from './w
 import { buildRendererPrompt } from './renderer/prompt'
 import { normalizeRendererSettings, RENDERER_APP_ID, type RendererSettings } from './renderer/config'
 import type { RendererRuntime } from './renderer/runtime'
+import { renderStoryAiSetupCard } from './shared/story-ai'
 
 export interface RendererAppDeps {
   runtime: Pick<RendererRuntime, 'reprocessAll'>
@@ -141,6 +142,7 @@ export function rendererApp(deps: RendererAppDeps): PhoneApp {
         page.append(
           quickStart(current, () => save({ ...current, enabled: true })),
           modeGuide(),
+          renderStoryAiSetupCard(ctx, render),
           section(
             '状态',
             toggleRow('启用渲染', current.enabled, (enabled) => save({ ...current, enabled })),

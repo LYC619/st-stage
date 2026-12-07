@@ -1,5 +1,6 @@
 import type { AppHost } from '../../../../core/phone-registry'
-import { metadataContext, readChatMetadata, writeChatMetadata, storyIdentity, StorySwitchedError } from '../shared/chat-metadata'
+import { storyIdentity, StorySwitchedError } from '../shared/chat-metadata'
+import { readVerifiedChatMetadata, updateVerifiedChatMetadata } from '../shared/verified-chat-metadata'
 export { metadataContext } from '../shared/chat-metadata'
 import { getLastMessageId, readVariables } from '../mvu/bridge'
 
@@ -12,7 +13,7 @@ export interface StoryState {
   位置: { 区域: string; 地点: string; 细节: string; 座标: string }
   任务: Quest[]; 背包: Item[]; 技能: Skill[]
 }
-export interface StoryStateSnapshot { key: string; backend: 'mvu' | 'local'; raw: Record<string, unknown>; state: StoryState }
+export interface StoryStateSnapshot { key: string; backend: 'mvu' | 'local'; raw: Record<string, unknown>; state: StoryState; localVersion?: string }
 export interface StoryStateSettings { autoSync: boolean; contextMessages: number; injectToChat: boolean }
 
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
@@ -46,24 +47,19 @@ export async function readStoryState(host: AppHost): Promise<StoryStateSnapshot>
   const result = await readVariables({ type: 'message', message_id: id < 0 ? 'latest' : id }, id)
   if (key !== storyIdentity(host)) throw new StorySwitchedError('聊天已切换。')
   const backend = result.isMvu && result.status === 'ready' ? 'mvu' : 'local'
-  const raw = structuredClone(backend === 'mvu' ? result.data : record(record(readChatMetadata(META_KEY)).stat_data))
-  return { key, backend, raw, state: normalize(raw) }
+  const raw = structuredClone(backend === 'mvu' ? result.data : record(record(readVerifiedChatMetadata(META_KEY)).stat_data))
+  return { key, backend, raw, state: normalize(raw), localVersion: JSON.stringify(raw) }
 }
 
 export async function writeLocalState(host: AppHost, snapshot: StoryStateSnapshot, stat: Record<string, unknown>): Promise<boolean> {
-  if (snapshot.backend !== 'local') return false
-  const metadata = metadataContext().chatMetadata, previous = metadata?.[META_KEY]
-  const payload = { stat_data: stat, v: 1 }
-  try {
-    return await writeChatMetadata(host, snapshot.key, META_KEY, payload)
-  } catch (error) {
-    // Restore only our own optimistic mutation; never overwrite a later writer.
-    if (metadata?.[META_KEY] === payload) {
-      if (previous === undefined) delete metadata[META_KEY]
-      else metadata[META_KEY] = previous
-    }
-    throw error
-  }
+  if (snapshot.backend !== 'local' || snapshot.key !== storyIdentity(host)) return false
+  await updateVerifiedChatMetadata(host, snapshot.key, META_KEY, '剧情手账', async () => {
+    const latest = await readStoryState(host)
+    if (latest.backend !== 'local') throw new Error('角色卡变量已接管状态，未改写本地手账。')
+    if (snapshot.localVersion !== undefined && latest.localVersion !== snapshot.localVersion) throw new Error('手账刚刚发生变化，请核对后重试。')
+    return { stat_data: structuredClone(stat), v: 1 }
+  })
+  return true
 }
 
 export function formatTime(time: StoryState['时间']): string {

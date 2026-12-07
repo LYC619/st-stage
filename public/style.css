@@ -246,6 +246,20 @@
 
 /* 手机框架样式 — 双端共用（ST 由 build.mjs 拼进 style.css；Web 由 globals.css import） */
 
+.so-phone-resize {
+  position: absolute;
+  right: -1px;
+  top: 42%;
+  width: 14px;
+  height: 64px;
+  cursor: ew-resize;
+  touch-action: none;
+  z-index: 5;
+  border-radius: 8px;
+}
+.so-phone-resize::after { content: ''; position: absolute; right: 3px; top: 12px; bottom: 12px; width: 3px; background: var(--so-text-muted); border-radius: 3px; }
+.so-phone-resize:focus-visible { outline: 2px solid var(--so-accent); outline-offset: -2px; }
+
 /* ==================== 掌上 Mini-OS 主题令牌与悬浮入口 ==================== */
 
 .so-phone-fab {
@@ -5905,3 +5919,72 @@ button.stapi-row:disabled { cursor: wait; opacity: 0.65; }
   .wt-moments-cover{padding:6px 14px}.wt-moments-cover h2{font-size:15px}.wt-moments-cover p{display:none}
   .wechat-root #wt-bottom-nav button{min-height:40px;flex-direction:row;gap:5px}.wt-nav-icon{font-size:18px}
 }
+.wt-compose-field { position: relative; }
+.wt-mention-suggestions {
+  position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; z-index: 8;
+  max-height: 200px; overflow-y: auto; border: 1px solid var(--so-border, #888); border-radius: 8px;
+  background: var(--so-shell-bg, #222); color: var(--so-text, #fff); box-shadow: 0 4px 16px #0005;
+}
+.wt-mention-suggestions[hidden] { display: none; }
+.wt-mention-suggestions button { display: block; width: 100%; padding: 10px; text-align: left; border: 0; background: transparent; color: inherit; }
+.wt-mention-suggestions button[aria-selected=true] { background: var(--so-accent-bg, #555); }
+
+.ap-root { padding: 12px; font-size: 13px; line-height: 1.6; }
+.ap-root h3 { margin: 0 0 6px; font-size: 15px; }
+.ap-root p, .ap-card blockquote { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ap-tools, .ap-form, .ap-list { display: grid; gap: 10px; }
+.ap-tools { margin-block: 12px; }
+.ap-root label { display: grid; gap: 4px; }
+.ap-root input, .ap-root select, .ap-root textarea { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; padding: 8px; border: 1px solid #8886; border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+.ap-root input[type=checkbox] { width: 20px; height: 20px; }
+.ap-root button, .ap-inbox button, .ap-memories button { min-height: 44px; border: 1px solid #8886; border-radius: 6px; padding: 7px 10px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.ap-root[hidden], .ap-memories[hidden] { display: none; }
+.ap-root { flex-shrink: 0; }
+.ap-root button:disabled { opacity: .5; cursor: default; }
+.ap-form { padding: 12px; border: 1px solid #8886; border-radius: 8px; margin-bottom: 12px; }
+.ap-card { padding-block: 12px; border-bottom: 1px solid #8884; }
+.ap-card details { margin-block: 6px; }
+.ap-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ap-feedback { color: inherit; }
+.ap-inbox, .ap-memories { padding: 10px 14px; overflow-wrap: anywhere; }
+.ap-inbox button { display: block; width: 100%; text-align: left; margin-block: 5px; }
+.ap-memories { max-height: 220px; overflow: auto; flex-shrink: 0; }
+.ap-memories p { margin: 6px 0; white-space: pre-wrap; }
+.ap-root small, .ap-memories small { color: inherit; opacity: .8; }
+.ap-memories article + article { border-top: 1px solid #8884; padding-top: 6px; }
+
+.so-gallery-browser { display: grid; gap: 10px; padding: 12px; }
+.so-gallery-browser > input, .so-gallery-browser > select { width: 100%; min-width: 0; padding: 8px; }
+.so-gallery-masonry { columns: 2; column-gap: 10px; }
+.so-gallery-tile { display: inline-block; width: 100%; break-inside: avoid; margin: 0 0 10px; padding: 0; overflow: hidden; border: 1px solid var(--so-border, #777); border-radius: 8px; background: var(--so-surface, #333); color: inherit; text-align: left; }
+.so-gallery-tile img { display: block; width: 100%; height: auto; min-height: 50px; }
+.so-gallery-tile span { display: block; padding: 7px; overflow-wrap: anywhere; font-size: 12px; }
+.so-gallery-preview { display: block; max-width: 100%; max-height: 70vh; margin: auto; object-fit: contain; }
+.so-gallery-tile:focus-visible { outline: 2px solid var(--so-accent, #7cb4ff); outline-offset: -2px; }
+
+.sj-root { padding: 12px; overflow-y: auto; min-height: 0; line-height: 1.6; font-size: 13px; }
+.sj-root[hidden] { display: none; }
+.ch-story-slot { flex: 1; min-height: 0; overflow-y: auto; }
+.ch-story-slot[hidden], .ch-list[hidden], .ch-root > [hidden] { display: none; }
+.sj-nav, .sj-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.sj-nav button[aria-current=page] { font-weight: 700; border-color: currentColor; }
+.sj-root button, .sj-stage button { font: inherit; color: inherit; background: transparent; border: 1px solid #8886; border-radius: 6px; padding: 8px 10px; min-height: 44px; cursor: pointer; }
+.sj-root button:disabled { opacity: .5; cursor: default; }
+.sj-root p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+.sj-root label { display: grid; gap: 4px; margin: 6px 0; }
+.sj-root input, .sj-root select, .sj-root textarea { color: inherit; background: transparent; font: inherit; border: 1px solid #8886; border-radius: 6px; min-height: 40px; padding: 8px; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.sj-root textarea { min-height: 90px; resize: vertical; }
+.sj-root input[type=checkbox] { width: 20px; min-height: 20px; }
+.sj-root fieldset { min-width: 0; border: 1px solid #8886; border-radius: 6px; padding: 10px; margin: 6px 0; }
+.sj-root fieldset label:has(input[type=checkbox]), .sj-root label:has(>input[type=checkbox]) { display: flex; align-items: center; gap: 8px; }
+.sj-card { padding: 12px 0; border-bottom: 1px solid #8884; }
+.sj-card button { margin: 4px 4px 0 0; }
+.sj-feedback { font-weight: 600; }
+.sj-scene-picture { position: relative; margin: 8px 0; min-height: 160px; max-height: 50vh; overflow: hidden; border-radius: 6px; background: #25282c; color: #fff; }
+.sj-scene-background { display: block; width: 100%; max-height: 40vh; min-height: 160px; object-fit: cover; }
+.sj-scene-portrait { position: relative; display: block; margin: auto; max-width: 100%; height: 220px; object-fit: contain; }
+.sj-scene-background + .sj-scene-portrait { position: absolute; bottom: 36px; left: 10%; width: 80%; max-height: calc(100% - 36px); }
+.sj-scene-picture figcaption { position: relative; padding: 8px; background: #25282c; overflow-wrap: anywhere; }
+.sj-stage { position: fixed; left: 8px; bottom: 72px; z-index: 9990; max-width: min(340px, calc(100vw - 16px)); max-height: 65vh; overflow: auto; padding: 10px; border-radius: 8px; background: #25282cee; color: #fff; font-size: 13px; box-shadow: 0 2px 12px #0005; }
+.sj-stage summary { cursor: pointer; min-height: 30px; }
+.sj-stage .sj-scene-picture { max-width: 320px; }

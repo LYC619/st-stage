@@ -54,5 +54,6 @@ export function replyMembers(data: WeChatAppData, conv: Group, text: string): Co
 }
 export function memberScope(data: WeChatAppData, group: Group, member: Contact): ConversationScope {
   return { scopeKey: group.scopeKey!, characterName: member.name, card: member.card, externalState: { source: 'none' },
+    ...(group.storyKey ? { storyKey: group.storyKey } : {}),
     contactId: member.id, group: { title: group.title, members: groupContacts(data, group).map(({ id, name }) => ({ id, name })) } }
 }

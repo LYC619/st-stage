@@ -152,6 +152,16 @@ export function cloudExportApp(bridge: CloudExportBridge = createSTCloudExportBr
       search.addEventListener('compositionend', () => { composing = false; applyQuery() })
       search.addEventListener('input', event => { if (!composing && !(event as InputEvent).isComposing) applyQuery() })
       container.replaceChildren(title, desc, tabs, search, results, footer)
+      container.append(appButton('导入 ZIP / 账户恢复', () => {
+        ctx.openModal(body => {
+          let closed = false, cleanup: (() => void) | undefined
+          body.textContent = '正在打开恢复工具…'
+          void import('./import-view').then(module => { if (!closed) { body.replaceChildren(); cleanup = module.mountImportView(body, ctx) } }).catch(error => {
+            console.warn('[st-stage:restore] 加载恢复工具失败', error); if (!closed) body.textContent = '恢复工具加载失败，请关闭后重试。'
+          })
+          return () => { closed = true; cleanup?.() }
+        })
+      }))
 
       const ensureCharacters = async (retry = false): Promise<ExportCharacter[]> => {
         if (!retry && characters.status === 'ready') return characters.data

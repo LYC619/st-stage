@@ -12,6 +12,7 @@ import { fixedViewport, observeFixedViewport } from './fixed-viewport'
 import type { PhoneState } from './types'
 import { captureScreenFocus } from './phone-focus'
 import { installPhoneSwipe } from './phone-swipe'
+import { installPhoneResize } from './phone-resize'
 import type { MountedAppContext, PhoneApp, PhoneAppRegistry } from './phone-registry'
 
 export interface PhoneHomeSummary {
@@ -364,7 +365,7 @@ export function createPhoneShell(
     fab.style.display = state.open ? 'none' : 'flex'
     shell.style.display = state.open ? 'flex' : 'none'
     if (state.open) {
-      const targetMaxW = vw >= 768 ? 380 : 320
+      const targetMaxW = typeof state.width === 'number' && Number.isFinite(state.width) ? Math.max(280, Math.min(640, state.width)) : vw >= 768 ? 380 : 320
       const shellW = Math.min(targetMaxW, vw - 16)
       const shellH = Math.min(Math.max(580, shellW * 2), vh - 16)
       shell.style.width = `${shellW}px`
@@ -374,11 +375,17 @@ export function createPhoneShell(
     }
   }
   applyLayout()
-  const stopViewport = observeFixedViewport(applyLayout)
+  const resize = installPhoneResize(shell, {
+    current: () => parseFloat(shell.style.width) || 320,
+    limits: () => { const max = Math.max(1, Math.min(640, viewportSize().w - 16)); return { min: Math.min(280, max), max } },
+    change: (width, persist) => { state = { ...state, width }; applyLayout(); if (persist) deps.onStateChange(state) },
+  })
+  const stopViewport = observeFixedViewport(() => { applyLayout(); resize.refresh() })
 
   function commitState(next: PhoneState): void {
     state = next
     applyLayout()
+    resize.refresh()
     deps.onStateChange(state)
   }
 
@@ -897,6 +904,7 @@ export function createPhoneShell(
       state = { ...next }
       if (wasOpen && !state.open) leaveApp()
       applyLayout()
+      resize.refresh()
       if (state.open) renderScreen()
     },
     openApp(appId: string) {
@@ -916,6 +924,7 @@ export function createPhoneShell(
       hidden = !visible
       if (hidden) leaveApp()
       applyLayout()
+      resize.refresh()
       if (!hidden && state.open) renderScreen()
     },
     refreshApp(appId: string) {
@@ -925,6 +934,7 @@ export function createPhoneShell(
     destroy() {
       if (destroyed) return
       destroyed = true
+      resize.destroy()
       swipe.dispose()
       clearInterval(clockTimer)
       clearTimeout(pillTimer)

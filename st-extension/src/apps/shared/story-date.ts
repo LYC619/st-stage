@@ -1,6 +1,6 @@
 // Relative-date rules from 玉子手机 modules/phone-core/derived-fields/chronicle-today-relation-sql.js.
 import type { AppHost } from '../../../../core/phone-registry'
-import { readChatMetadata } from './chat-metadata'
+import { readVerifiedChatMetadata } from './verified-chat-metadata'
 import { META_KEY, normalize, readStoryState } from '../story-state/store'
 import { readChronicleData } from '../chronicle/store'
 
@@ -27,7 +27,7 @@ export async function storyToday(host: AppHost): Promise<Date | null> {
   if (primary) return primary
   // MVU 卡若未维护「时间.年/月/日」，允许回退读取玩家在日历里手动设定的起始日
   if (snapshot.backend === 'mvu') {
-    const localMeta = readChatMetadata(META_KEY) as { stat_data?: unknown } | undefined
+    const localMeta = readVerifiedChatMetadata(META_KEY) as { stat_data?: unknown } | undefined
     const fallbackDate = dateFromTime(normalize(localMeta?.stat_data).时间)
     if (fallbackDate) return fallbackDate
   }

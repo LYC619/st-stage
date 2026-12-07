@@ -80,20 +80,38 @@ test('real host release acceptance', async ({ page, request }, info) => {
   page.on('response', response => {
     if (/\.jsdelivr\.net\//.test(response.url()) && response.ok()) dependencyReads.push(response.body().then(body => cdn.set(response.url(), createHash('sha256').update(body).digest('hex'))).catch(error => failedRequests.push({ url: response.url(), reason: error.message })));
   });
-  await page.addInitScript(() => localStorage.setItem('language', 'zh-cn'));
+  await page.addInitScript(() => { if (location.protocol === 'http:') localStorage.setItem('language', 'zh-cn'); });
   try {
     await navigate(page);
     await saved(page, () => page.evaluate(async ({ modelUrl, project }) => {
       const ctx = window.SillyTavern.getContext();
       const result = await fetch('/api/characters/create', { method: 'POST', headers: ctx.getRequestHeaders(), body: JSON.stringify({ ch_name: 'Host Acceptance ' + project, first_mes: 'Synthetic greeting.' }) });
       if (!result.ok) throw new Error('Create character: ' + result.status);
-      window.TavernHelper.replaceScriptTrees([{ type: 'script', enabled: true, name: 'MVU acceptance', id: 'mvu-host-acceptance', content: `import '${location.origin}/mvu-acceptance/bundle.js';`, info: '', button: { enabled: true, buttons: [] }, data: {}, export_with: { data: true, button: true } }], { type: 'global' });
+      await window.TavernHelper.replaceScriptTrees([{ type: 'script', enabled: true, name: 'MVU acceptance', id: 'mvu-host-acceptance', content: `import '${location.origin}/mvu-acceptance/bundle.js';`, info: '', button: { enabled: true, buttons: [] }, data: {}, export_with: { data: true, button: true } }], { type: 'global' });
       Object.assign(ctx.chatCompletionSettings, { chat_completion_source: 'custom', custom_url: modelUrl, custom_model: 'host-acceptance', stream_openai: true });
       ctx.extensionSettings.sprite_overlay.showPhone = true;
       ctx.extensionSettings.sprite_overlay.phone = { x: 8, y: 8, open: false };
-      ctx.saveSettingsDebounced();
+      await (await import('/script.js')).saveSettings();
     }, { modelUrl: env.modelUrl, project: info.project.name }));
-    await navigate(page, true);
+    await expect.poll(() => JSON.parse(readFileSync(path.join(env.data, 'default-user/settings.json'), 'utf8'))
+      .extension_settings.tavern_helper?.script?.scripts?.some(script => script.id === 'mvu-host-acceptance')).toBe(true);
+    const headers = await page.evaluate(() => window.SillyTavern.getContext().getRequestHeaders());
+    await page.goto('about:blank');
+    const stored = await page.request.post('/api/settings/get', { headers, data: {} });
+    expect(stored.ok()).toBe(true);
+    const account = JSON.parse((await stored.json()).settings);
+    // The shared fixture account may contain a synthetic API key from the review
+    // test. This suite exercises manual App actions; background AI has its own suites.
+    const fixtureSettings = account.extension_settings.sprite_overlay;
+    fixtureSettings.showPhone = true;
+    fixtureSettings.phone = { x: 8, y: 8, open: false };
+    fixtureSettings.apps.chronicle = { autoGenerate: false, autoCalendar: false };
+    fixtureSettings.apps.theater = { autoGenerate: false };
+    fixtureSettings.apps['story-ai'] = {};
+    const seeded = await page.request.post('/api/settings/save', { headers, data: account });
+    expect(seeded.ok()).toBe(true);
+    await navigate(page);
+    expect(await page.evaluate(() => window.SillyTavern.getContext().extensionSettings.sprite_overlay.apps.chronicle.autoGenerate)).toBe(false);
     await page.waitForFunction(() => !!window.TavernHelper && !!window.Mvu, null, { timeout: 60000 });
     expect(await page.evaluate(() => typeof window.Mvu.getMvuData)).toBe('function');
     const runtimeFiles = readdirSync(env.release).filter(n => /^(bundle\.js|index\.js|style\.css|version\.json|manifest\.json|chunk-.*\.js)$/.test(n))
@@ -228,7 +246,14 @@ test('real host release acceptance', async ({ page, request }, info) => {
       const content = page.locator('.so-phone-app-container');
       expect(await content.evaluate(n => n.scrollWidth <= n.clientWidth + 1), `${id} horizontal overflow`).toBe(true);
       const lastControl = content.locator('button:visible,input:visible,select:visible,summary:visible').last();
-      if (await lastControl.count()) { await lastControl.scrollIntoViewIfNeeded(); await expect(lastControl).toBeInViewport(); }
+      if (await lastControl.count()) {
+        // Lazy gallery images can change column height after the initial scroll.
+        // Keep requiring the final control to be reachable once layout settles.
+        await expect(async () => {
+          await lastControl.scrollIntoViewIfNeeded();
+          await expect(lastControl).toBeInViewport({ timeout: 1000 });
+        }).toPass({ timeout: 15000 });
+      }
     }
     pass('all 13 built-in apps mount through real clicks/taps without overflow');
     await app(page, 'gallery', mobile);

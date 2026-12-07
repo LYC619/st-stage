@@ -2,6 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { applyProfile, fetchModels, getApiHostContext, readConnection } from './bridge'
 import type { ApiProfile } from './core'
+import { refreshNativeSecretState } from './native-secrets'
+
+vi.mock('./native-secrets', () => ({ refreshNativeSecretState: vi.fn() }))
 
 const profile = (over: Partial<ApiProfile> = {}): ApiProfile => ({ version: 2, id: 'p', name: '自定义', mainApi: 'openai', source: 'custom', url: 'https://example.com/v1', key: 'secret', secretId: 'sid', secretMode: 'stored', model: 'model-a', settings: { custom_include_body: 'top_k: 20' }, ...over })
 const response = (ok: boolean, body: unknown = {}, status = ok ? 200 : 401): Response => ({ ok, status, json: async () => body }) as Response
@@ -13,11 +16,43 @@ function installST(settings: Record<string, unknown> = {}): Record<string, unkno
 }
 
 beforeEach(() => {
+  vi.mocked(refreshNativeSecretState).mockReset().mockResolvedValue(undefined)
   document.body.innerHTML = '<select id="main_api"><option value="openai">openai</option></select><select id="chat_completion_source"><option value="custom">custom</option></select><input id="custom_api_url_text"><input id="custom_model_id"><input id="api_key_custom"><button id="api_button_openai"></button>'
 })
 afterEach(() => { vi.unstubAllGlobals(); document.body.textContent = ''; Reflect.deleteProperty(window, 'SillyTavern') })
 
 describe('SillyTavern bridge', () => {
+  it('refreshes the host secret state before its first official-provider connection without a second write', async () => {
+    const settings = installST({ chat_completion_source: 'openai', openai_model: 'gpt-test' })
+    Object.assign(getApiHostContext()!, { onlineStatus: 'no_connection' })
+    document.body.innerHTML = '<select id="main_api"><option value="openai">openai</option></select><select id="chat_completion_source"><option value="openai">openai</option></select><select id="model_openai_select"><option value="gpt-test">gpt-test</option></select><input id="api_key_openai" value="stale-key"><button id="api_button_openai"></button>'
+    let hasNativeSecret = false
+    vi.mocked(refreshNativeSecretState).mockImplementation(async () => { hasNativeSecret = true })
+    const write = vi.fn(async () => response(true, { id: 'new-secret' }))
+    vi.stubGlobal('fetch', write)
+    const connect = vi.fn(() => {
+      // ST 1.18 onConnectButtonClick returns before requesting status if its live
+      // secret_state has no slot and the cleared input provides no key to write.
+      expect(document.querySelector<HTMLInputElement>('#api_key_openai')!.value).toBe('')
+      if (hasNativeSecret) Object.assign(getApiHostContext()!, { onlineStatus: 'connected' })
+    })
+    document.querySelector('#api_button_openai')!.addEventListener('click', connect)
+    await expect(applyProfile(profile({ source: 'openai', url: '', model: 'gpt-test' }))).resolves.toMatchObject({ online: true })
+    expect(refreshNativeSecretState).toHaveBeenCalledWith('api_key_openai', 'new-secret')
+    expect(write).toHaveBeenCalledOnce()
+    expect(connect).toHaveBeenCalledOnce()
+    expect(settings.openai_model).toBe('gpt-test')
+  })
+
+  it('stops connecting and reports a host secret refresh failure', async () => {
+    installST()
+    vi.stubGlobal('fetch', vi.fn(async () => response(true, { id: 'new-id' })))
+    vi.mocked(refreshNativeSecretState).mockRejectedValue(new Error('密钥状态未刷新'))
+    const clicked = vi.fn()
+    document.querySelector('#api_button_openai')!.addEventListener('click', clicked)
+    await expect(applyProfile(profile())).rejects.toThrow('密钥状态未刷新')
+    expect(clicked).not.toHaveBeenCalled()
+  })
   it('preserves the native bypass status instead of claiming a validated connection', async () => {
     installST()
     Object.assign(getApiHostContext()!, { onlineStatus: 'Status check bypassed' })

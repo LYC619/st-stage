@@ -1,0 +1,26 @@
+.sj-root { padding: 12px; overflow-y: auto; min-height: 0; line-height: 1.6; font-size: 13px; }
+.sj-root[hidden] { display: none; }
+.ch-story-slot { flex: 1; min-height: 0; overflow-y: auto; }
+.ch-story-slot[hidden], .ch-list[hidden], .ch-root > [hidden] { display: none; }
+.sj-nav, .sj-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.sj-nav button[aria-current=page] { font-weight: 700; border-color: currentColor; }
+.sj-root button, .sj-stage button { font: inherit; color: inherit; background: transparent; border: 1px solid #8886; border-radius: 6px; padding: 8px 10px; min-height: 44px; cursor: pointer; }
+.sj-root button:disabled { opacity: .5; cursor: default; }
+.sj-root p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+.sj-root label { display: grid; gap: 4px; margin: 6px 0; }
+.sj-root input, .sj-root select, .sj-root textarea { color: inherit; background: transparent; font: inherit; border: 1px solid #8886; border-radius: 6px; min-height: 40px; padding: 8px; width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.sj-root textarea { min-height: 90px; resize: vertical; }
+.sj-root input[type=checkbox] { width: 20px; min-height: 20px; }
+.sj-root fieldset { min-width: 0; border: 1px solid #8886; border-radius: 6px; padding: 10px; margin: 6px 0; }
+.sj-root fieldset label:has(input[type=checkbox]), .sj-root label:has(>input[type=checkbox]) { display: flex; align-items: center; gap: 8px; }
+.sj-card { padding: 12px 0; border-bottom: 1px solid #8884; }
+.sj-card button { margin: 4px 4px 0 0; }
+.sj-feedback { font-weight: 600; }
+.sj-scene-picture { position: relative; margin: 8px 0; min-height: 160px; max-height: 50vh; overflow: hidden; border-radius: 6px; background: #25282c; color: #fff; }
+.sj-scene-background { display: block; width: 100%; max-height: 40vh; min-height: 160px; object-fit: cover; }
+.sj-scene-portrait { position: relative; display: block; margin: auto; max-width: 100%; height: 220px; object-fit: contain; }
+.sj-scene-background + .sj-scene-portrait { position: absolute; bottom: 36px; left: 10%; width: 80%; max-height: calc(100% - 36px); }
+.sj-scene-picture figcaption { position: relative; padding: 8px; background: #25282c; overflow-wrap: anywhere; }
+.sj-stage { position: fixed; left: 8px; bottom: 72px; z-index: 9990; max-width: min(340px, calc(100vw - 16px)); max-height: 65vh; overflow: auto; padding: 10px; border-radius: 8px; background: #25282cee; color: #fff; font-size: 13px; box-shadow: 0 2px 12px #0005; }
+.sj-stage summary { cursor: pointer; min-height: 30px; }
+.sj-stage .sj-scene-picture { max-width: 320px; }

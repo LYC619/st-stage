@@ -10,6 +10,9 @@ import type {
 
 interface STContextLike {
   getRequestHeaders?: () => Record<string, string>
+  characterId?: unknown
+  groupId?: unknown
+  extensionSettings?: Record<string, unknown>
 }
 
 interface RawRecord {
@@ -26,7 +29,7 @@ export interface CloudExportBridge {
   readChat(character: ExportCharacter, chat: ExportChat, signal?: AbortSignal): Promise<string>
 }
 
-function getSTContext(): STContextLike | undefined {
+export function getSTContext(): STContextLike | undefined {
   try {
     const host = window as Window & { SillyTavern?: { getContext?: () => unknown } }
     return host.SillyTavern?.getContext?.() as STContextLike | undefined

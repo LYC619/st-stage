@@ -200,7 +200,7 @@ export class WeChatPipeline {
     const photos = Object.fromEntries(Object.entries(this.contactPhotos).map(([id,item]) => [id, item.description || item.name]))
     const raw = await this.requestJson([
       { role: 'system', content: (this.config.momentsPrompt || DEFAULT_MOMENTS_PROMPT) + '\n' + (scope ? formatStoryMemory(scope) : '') + '\n' + (this.config.privateMoments === false ? 'visibility 必须为 public。' : '动态通常公开；仅在角色有自然的专属心情想分享给玩家时，偶尔使用 visibility: "private"，其余为 "public"。不要强制暧昧或编造共同经历。') },
-      { role: 'user', content: JSON.stringify({ character: contact.card, name: contact.name, mood: state.mood, status: state.currentStatus, photos, recentPosts: recent, instruction: '承接已发生的剧情，用角色自己的口吻分享此刻的生活或感受，不重复已有动态，不替玩家推进剧情。' }) },
+      { role: 'user', content: JSON.stringify({ character: scope?.strictKnowledge ? { name: contact.name } : contact.card, name: contact.name, mood: state.mood, status: scope?.strictKnowledge ? '' : state.currentStatus, photos, recentPosts: scope?.strictKnowledge ? [] : recent, instruction: '承接已发生的剧情，用角色自己的口吻分享此刻的生活或感受，不重复已有动态，不替玩家推进剧情。' }) },
     ], signal)
     try {
       const result = JSON.parse(this.cleanJsonString(raw))

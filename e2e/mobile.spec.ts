@@ -266,7 +266,7 @@ async function expectRendererLayout(page: Page): Promise<void> {
     )))
     const controlsInside = roots.every((root) => {
       const outer = root.getBoundingClientRect()
-      return Array.from(root.querySelectorAll<HTMLElement>('button, select, input')).every((control) => {
+      return Array.from(root.querySelectorAll<HTMLElement>('button, select, input')).filter(control => !control.hidden).every((control) => {
         const rect = control.getBoundingClientRect()
         return rect.width > 0 && rect.height > 0 && inside(rect, outer)
       })
@@ -492,6 +492,28 @@ test('拖拽图标改变位置且不误触展开', async ({ page }) => {
   const end = (await fab.boundingBox())!
   expect(Math.abs(end.x - start.x)).toBeGreaterThan(60)
   await expect(page.locator('.so-phone-shell')).toBeHidden()
+})
+
+test('手机侧边触摸调宽、取消和刷新恢复', async ({ page }) => {
+  await openPhone(page)
+  const shell = page.locator('.so-phone-shell'), handle = page.getByRole('slider', { name: '调整手机宽度' })
+  await expect.poll(async () => (await shell.boundingBox())!.width).toBe(320)
+  const before = (await shell.boundingBox())!.width, box = (await handle.boundingBox())!
+  const session = await page.context().newCDPSession(page)
+  const x = box.x + box.width / 2, y = box.y + box.height / 2
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+  await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 35, y }] })
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect.poll(async () => Math.round((await shell.boundingBox())!.width)).toBe(Math.max(280, Math.round(before - 35)))
+  const resized = (await shell.boundingBox())!.width
+  await expectInsideViewport(page, '.so-phone-shell')
+  await page.waitForTimeout(700); await page.reload(); await expect(shell).toBeVisible()
+  await expect.poll(async () => (await shell.boundingBox())!.width).toBe(resized)
+  const again = (await handle.boundingBox())!
+  await page.mouse.move(again.x + again.width / 2, again.y + again.height / 2); await page.mouse.down()
+  await page.mouse.move(again.x + again.width / 2 + 45, again.y + again.height / 2); await page.keyboard.press('Escape'); await page.mouse.up()
+  expect((await shell.boundingBox())!.width).toBe(resized)
+  await session.detach()
 })
 
 test('横竖屏切换后手机壳重新钳位不出界', async ({ page }) => {

@@ -9,7 +9,7 @@ import { resolveProfile } from './profile-library'
 import type { Contact, WeChatAppData } from './types'
 
 export async function generateMoment(host: AppHost, data: WeChatAppData, source: Contact, signal: AbortSignal, story = captureStory(host), books?: Map<string, Promise<unknown>>) {
-  const config = structuredClone(data.config), state = structuredClone(latestContactState(data, source.id))
+  const config = structuredClone(data.config), state = structuredClone(latestContactState(data, source.id, story.key))
   const recent = (data.moments ?? []).filter(item => item.contactId === source.id).slice(0, 5).map(item => item.text)
   const contact = listContacts(host).some(item => item.id === source.id) ? await abortable(loadContact(host, source.id), signal) : structuredClone(source)
   signal.throwIfAborted()

@@ -7,8 +7,9 @@ import { defaultContactState, isGroup, memberScope, replyMembers } from './group
 import { WeChatPipeline } from './pipeline'
 import type { Contact, Conversation, ChatMessage, ContactState, WeChatAppData } from './types'
 import type { AppHost } from '../../../../core/phone-registry'
-import { captureStory, readStoryMemory, storyIdentity } from './memory'
+import { applyJournalMemory, captureStory, readStoryMemory, storyIdentity } from './memory'
 import { contactBelongsToStory } from './contact-identity'
+import { appointmentContext } from '../appointments/context'
 
 export function contactPipeline(data: WeChatAppData, contact?: Contact, conv?: Conversation) {
   const card = contact?.card ?? (conv ? conversationScope(data, conv).card : undefined)
@@ -51,6 +52,7 @@ export function createReplyController(data: WeChatAppData, options: {
     if (!alive || pending.has(key)) return
     let members: Array<Contact | undefined>
     try {
+      if (conv.storyKey && (!options.host || storyIdentity(options.host) !== conv.storyKey)) throw new Error('这段会话属于另一个故事，请切回后重试。')
       members = isGroup(conv) ? replyMembers(data, conv, player.content) : [conv.contactId ? data.contacts?.[conv.contactId] : undefined]
       if (members.some(item => item?.kind === 'story' && (!options.host || !contactBelongsToStory(item, storyIdentity(options.host))))) {
         throw new Error('这位联系人属于另一个故事，请先切回对应的主聊天。')
@@ -66,6 +68,7 @@ export function createReplyController(data: WeChatAppData, options: {
     arm(); pending.set(key, job)
     conv.replyAttempt = { messageId: player.id!, status: 'pending' }
     const valid = () => alive && pending.get(key) === job && !controller.signal.aborted && data.conversations?.[key] === conv
+      && (!conv.storyKey || !!options.host && conv.storyKey === storyIdentity(options.host))
     try {
       options.persist(); options.changed(key)
       const history = structuredClone(conv.messages), messages: ChatMessage[] = [], states: Record<string, ContactState> = {}
@@ -93,6 +96,8 @@ export function createReplyController(data: WeChatAppData, options: {
         if (warnings.length) options.report(warnings.join(' '))
       }
       for (const [index, { member, scope, state, media, pipe }] of participants.entries()) {
+        if (options.host) applyJournalMemory(options.host, scope)
+        if (options.host && !group) scope.appointmentText = appointmentContext(options.host, conv.contactId || '')
         if (participants.length > 1) {
           job.progress = { index, total: participants.length, name: member?.name ?? scope.characterName }
           arm(); (options.progress ?? options.changed)(key)

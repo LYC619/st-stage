@@ -1,0 +1,914 @@
+{
+  "format": "st-stage-asset-audit@1",
+  "source": "assets",
+  "files": [
+    {
+      "path": "wechat/avatars/player_avatar.png",
+      "bytes": 3391,
+      "sha256": "12cd887fe5974fc6558d2de16e0c4788cd1329047a07ff5d7a9d7a2ebe082364",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 50,
+      "height": 49,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        50,
+        49
+      ],
+      "trim_available": false,
+      "exported_path": "images/12cd887fe5974fc6558d2de16e0c4788cd1329047a07ff5d7a9d7a2ebe082364.png"
+    },
+    {
+      "path": "wechat/avatars/sis_avatar.png",
+      "bytes": 5247,
+      "sha256": "c3c214413a85a84aad2f2fed0225f28cd3d7c01ff1fd3f37b120081668836336",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 50,
+      "height": 55,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        50,
+        55
+      ],
+      "trim_available": false,
+      "exported_path": "images/c3c214413a85a84aad2f2fed0225f28cd3d7c01ff1fd3f37b120081668836336.png"
+    },
+    {
+      "path": "wechat/emojies/player/a_sexy_pic.png",
+      "bytes": 7674,
+      "sha256": "a53e05f572ef4eae37326b9a611a66a0d09f9014a2f91e72be8e0d76b94b68e7",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 55,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        55
+      ],
+      "trim_available": false,
+      "exported_path": "images/a53e05f572ef4eae37326b9a611a66a0d09f9014a2f91e72be8e0d76b94b68e7.png"
+    },
+    {
+      "path": "wechat/emojies/player/angry.png",
+      "bytes": 9004,
+      "sha256": "48fc34478b3b0097b71e503ad6a16c2769039fe4408bb09f3c9d9a287e8d7614",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 82,
+      "height": 96,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        82,
+        96
+      ],
+      "trim_available": false,
+      "exported_path": "images/48fc34478b3b0097b71e503ad6a16c2769039fe4408bb09f3c9d9a287e8d7614.png"
+    },
+    {
+      "path": "wechat/emojies/player/cry.png",
+      "bytes": 6584,
+      "sha256": "6a34574b0892cdfc51f1bfafaa84fcac7f20ecfe0cf5d4f48f968fd8f427ac01",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 62,
+      "height": 50,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        62,
+        50
+      ],
+      "trim_available": false,
+      "exported_path": "images/6a34574b0892cdfc51f1bfafaa84fcac7f20ecfe0cf5d4f48f968fd8f427ac01.png"
+    },
+    {
+      "path": "wechat/emojies/player/dislike.png",
+      "bytes": 3637,
+      "sha256": "63a1f972888b45f78d835c9520aed6410db25709ddaf5997a1dcfbbcd9afb05c",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 50,
+      "height": 52,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        50,
+        52
+      ],
+      "trim_available": false,
+      "exported_path": "images/63a1f972888b45f78d835c9520aed6410db25709ddaf5997a1dcfbbcd9afb05c.png"
+    },
+    {
+      "path": "wechat/emojies/player/embrace_arm.png",
+      "bytes": 6599,
+      "sha256": "df4063de184db46fa02cacfc2b5cfebe5eb1dabe809034eb17a8e8064390bd5d",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 70,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        70
+      ],
+      "trim_available": false,
+      "exported_path": "images/df4063de184db46fa02cacfc2b5cfebe5eb1dabe809034eb17a8e8064390bd5d.png"
+    },
+    {
+      "path": "wechat/emojies/player/frown.png",
+      "bytes": 9456,
+      "sha256": "40166ca6e965307898ab1214425d349ab57f0228fa17166b3f6bf3cfe41e6726",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 80,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        80
+      ],
+      "trim_available": false,
+      "exported_path": "images/40166ca6e965307898ab1214425d349ab57f0228fa17166b3f6bf3cfe41e6726.png"
+    },
+    {
+      "path": "wechat/emojies/player/grin.png",
+      "bytes": 2632,
+      "sha256": "e3a91471c43df77c086317ce4cef95f17baf1d3aee7ae666b1af3f2134d9a3e4",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 38,
+      "height": 38,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        38,
+        38
+      ],
+      "trim_available": false,
+      "exported_path": "images/e3a91471c43df77c086317ce4cef95f17baf1d3aee7ae666b1af3f2134d9a3e4.png"
+    },
+    {
+      "path": "wechat/emojies/player/happy.png",
+      "bytes": 8089,
+      "sha256": "bead7b94e5c18fc362b1c24aa92ff628bab97014409c9efcbe734ef6a50dd589",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 73,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        73
+      ],
+      "trim_available": false,
+      "exported_path": "images/bead7b94e5c18fc362b1c24aa92ff628bab97014409c9efcbe734ef6a50dd589.png"
+    },
+    {
+      "path": "wechat/emojies/player/huge.png",
+      "bytes": 7903,
+      "sha256": "794dc57ef04e4a50bcb0efff05cf4c68edec03509ce46fbe51b1618ef54ad7e5",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 93,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        93
+      ],
+      "trim_available": false,
+      "exported_path": "images/794dc57ef04e4a50bcb0efff05cf4c68edec03509ce46fbe51b1618ef54ad7e5.png"
+    },
+    {
+      "path": "wechat/emojies/player/laugh.png",
+      "bytes": 9844,
+      "sha256": "31ee6e1ab67c7dfdf429250a5fa25a23502904d46895b011bf1df43ddb3723a6",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 81,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        81
+      ],
+      "trim_available": false,
+      "exported_path": "images/31ee6e1ab67c7dfdf429250a5fa25a23502904d46895b011bf1df43ddb3723a6.png"
+    },
+    {
+      "path": "wechat/emojies/player/laugh2.png",
+      "bytes": 8176,
+      "sha256": "ee5c6cd3de1720599892644696f4379f6d9be9e03acb3732214dd64af84a097c",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 95,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        95
+      ],
+      "trim_available": false,
+      "exported_path": "images/ee5c6cd3de1720599892644696f4379f6d9be9e03acb3732214dd64af84a097c.png"
+    },
+    {
+      "path": "wechat/emojies/player/lusful.png",
+      "bytes": 6989,
+      "sha256": "7d699e7ef76ae50c10d449f5bb84cc4fc965626286555191d620f00c637e98c7",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 80,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        80
+      ],
+      "trim_available": false,
+      "exported_path": "images/7d699e7ef76ae50c10d449f5bb84cc4fc965626286555191d620f00c637e98c7.png"
+    },
+    {
+      "path": "wechat/emojies/player/point.png",
+      "bytes": 8128,
+      "sha256": "a74c6d73371d6f89aa22c06f12a6fd6ac0b29a35466eea7513f138a3ff46cecc",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 60,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        60
+      ],
+      "trim_available": false,
+      "exported_path": "images/a74c6d73371d6f89aa22c06f12a6fd6ac0b29a35466eea7513f138a3ff46cecc.png"
+    },
+    {
+      "path": "wechat/emojies/player/shock.png",
+      "bytes": 6148,
+      "sha256": "f5e6feb1ce810830bf3a9f18a4be7e1990c4853ac74379ab8e797f32049b5911",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 78,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        78
+      ],
+      "trim_available": false,
+      "exported_path": "images/f5e6feb1ce810830bf3a9f18a4be7e1990c4853ac74379ab8e797f32049b5911.png"
+    },
+    {
+      "path": "wechat/emojies/player/simper.png",
+      "bytes": 6016,
+      "sha256": "5d837bd4fa09cfa70c01bac9d3e0d6c1111c82599064b025ff48a73e9fd7185a",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 60,
+      "height": 60,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        60,
+        60
+      ],
+      "trim_available": false,
+      "exported_path": "images/5d837bd4fa09cfa70c01bac9d3e0d6c1111c82599064b025ff48a73e9fd7185a.png"
+    },
+    {
+      "path": "wechat/emojies/sister/angry.png",
+      "bytes": 16032,
+      "sha256": "05e4753e936fd912af44f44e02d6b88d12134b270ff44a56649474d82c94a6ec",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 117,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        117
+      ],
+      "trim_available": false,
+      "exported_path": "images/05e4753e936fd912af44f44e02d6b88d12134b270ff44a56649474d82c94a6ec.png"
+    },
+    {
+      "path": "wechat/emojies/sister/confused.png",
+      "bytes": 12283,
+      "sha256": "83fbea4a109b68c379a0e3459cebfea5432a8a05506b3e66b19ce1bc33cc89d0",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 96,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        96
+      ],
+      "trim_available": false,
+      "exported_path": "images/83fbea4a109b68c379a0e3459cebfea5432a8a05506b3e66b19ce1bc33cc89d0.png"
+    },
+    {
+      "path": "wechat/emojies/sister/frown.png",
+      "bytes": 9475,
+      "sha256": "17e1d969f634b82453bb660ebea1e49fbbd382848373a699acd7f3bcfb951d3f",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 80,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        80
+      ],
+      "trim_available": false,
+      "exported_path": "images/17e1d969f634b82453bb660ebea1e49fbbd382848373a699acd7f3bcfb951d3f.png"
+    },
+    {
+      "path": "wechat/emojies/sister/furious.png",
+      "bytes": 12675,
+      "sha256": "778988f21c4c30fc12579e370bf1d3f31f54a14f693f1ba281e34c3c169015b8",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 87,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        87
+      ],
+      "trim_available": false,
+      "exported_path": "images/778988f21c4c30fc12579e370bf1d3f31f54a14f693f1ba281e34c3c169015b8.png"
+    },
+    {
+      "path": "wechat/emojies/sister/gloomy.png",
+      "bytes": 13302,
+      "sha256": "37f7a50621c2155b6fdac31df81af9d7f5deb2393b0e9652282abe3f9a3d0f76",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 100,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        100
+      ],
+      "trim_available": false,
+      "exported_path": "images/37f7a50621c2155b6fdac31df81af9d7f5deb2393b0e9652282abe3f9a3d0f76.png"
+    },
+    {
+      "path": "wechat/emojies/sister/great.png",
+      "bytes": 7945,
+      "sha256": "1ef84f93cea05d73dd311c50ac9d5a12a9546143304f8e9ee49c0904a1a3bf46",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 80,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        80
+      ],
+      "trim_available": false,
+      "exported_path": "images/1ef84f93cea05d73dd311c50ac9d5a12a9546143304f8e9ee49c0904a1a3bf46.png"
+    },
+    {
+      "path": "wechat/emojies/sister/grin.png",
+      "bytes": 2532,
+      "sha256": "b87bcad4ef1a3dccffec5dd33793be7317a001ea90f18f4131a1b4772c1ebbb8",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 38,
+      "height": 38,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        38,
+        38
+      ],
+      "trim_available": false,
+      "exported_path": "images/b87bcad4ef1a3dccffec5dd33793be7317a001ea90f18f4131a1b4772c1ebbb8.png"
+    },
+    {
+      "path": "wechat/emojies/sister/happy.png",
+      "bytes": 11937,
+      "sha256": "7a374c2500da8fa2f05b670b33e883db914c985bf1fe10f6542d71ba0614ca2e",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 94,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        94
+      ],
+      "trim_available": false,
+      "exported_path": "images/7a374c2500da8fa2f05b670b33e883db914c985bf1fe10f6542d71ba0614ca2e.png"
+    },
+    {
+      "path": "wechat/emojies/sister/laugh.png",
+      "bytes": 9163,
+      "sha256": "5ed51cf800f30fa8095e6e714290d8c1b7af05de77d6ff9a4f4bce5ae9706d18",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 95,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        95
+      ],
+      "trim_available": false,
+      "exported_path": "images/5ed51cf800f30fa8095e6e714290d8c1b7af05de77d6ff9a4f4bce5ae9706d18.png"
+    },
+    {
+      "path": "wechat/emojies/sister/look.png",
+      "bytes": 11717,
+      "sha256": "ea2dbc3d458cea7f9c38e877545eeaeb9a087207c4e401599a2c4009eb2eae23",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 112,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        112
+      ],
+      "trim_available": false,
+      "exported_path": "images/ea2dbc3d458cea7f9c38e877545eeaeb9a087207c4e401599a2c4009eb2eae23.png"
+    },
+    {
+      "path": "wechat/emojies/sister/omg.png",
+      "bytes": 11479,
+      "sha256": "4bd2c635814dbf93940a13c88b3e5091dd8b409e619a17f1c38b5b0d1c40e6c5",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 80,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        80
+      ],
+      "trim_available": false,
+      "exported_path": "images/4bd2c635814dbf93940a13c88b3e5091dd8b409e619a17f1c38b5b0d1c40e6c5.png"
+    },
+    {
+      "path": "wechat/emojies/sister/shy.png",
+      "bytes": 13931,
+      "sha256": "c30ddcbeee94e9f307c1b6e9246d6be755ae730d92be0e0b4388784712f0297e",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 102,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        102
+      ],
+      "trim_available": false,
+      "exported_path": "images/c30ddcbeee94e9f307c1b6e9246d6be755ae730d92be0e0b4388784712f0297e.png"
+    },
+    {
+      "path": "wechat/emojies/sister/simper.png",
+      "bytes": 6016,
+      "sha256": "5d837bd4fa09cfa70c01bac9d3e0d6c1111c82599064b025ff48a73e9fd7185a",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "duplicate_of": "wechat/emojies/player/simper.png",
+      "width": 60,
+      "height": 60,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        60,
+        60
+      ],
+      "trim_available": false,
+      "exported_path": "images/5d837bd4fa09cfa70c01bac9d3e0d6c1111c82599064b025ff48a73e9fd7185a.png"
+    },
+    {
+      "path": "wechat/emojies/sister/smile.png",
+      "bytes": 15765,
+      "sha256": "33f954b53355a5b3cb8afd8a429699888220f0bc3c054001e5bd9d778f39d26d",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 115,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        115
+      ],
+      "trim_available": false,
+      "exported_path": "images/33f954b53355a5b3cb8afd8a429699888220f0bc3c054001e5bd9d778f39d26d.png"
+    },
+    {
+      "path": "wechat/emojies/sister/speechless.png",
+      "bytes": 9264,
+      "sha256": "e3b8c9ec4e0949cfaf5e348c2ad1fe223dbc93d076257edcc10bde7ceea649bd",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 82,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        82
+      ],
+      "trim_available": false,
+      "exported_path": "images/e3b8c9ec4e0949cfaf5e348c2ad1fe223dbc93d076257edcc10bde7ceea649bd.png"
+    },
+    {
+      "path": "wechat/emojies/sister/surprise.png",
+      "bytes": 12599,
+      "sha256": "8fbb2788d39ce857b3195cca3bf3ed57ee29ff0bcaba0d3f10a37617bd1cadc1",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 97,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        97
+      ],
+      "trim_available": false,
+      "exported_path": "images/8fbb2788d39ce857b3195cca3bf3ed57ee29ff0bcaba0d3f10a37617bd1cadc1.png"
+    },
+    {
+      "path": "wechat/emojies/sister/surprise_cat.png",
+      "bytes": 6855,
+      "sha256": "e67a9089721c392843288ec4ef671a21a43cf404667799de302148dc73d618d7",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 79,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        79
+      ],
+      "trim_available": false,
+      "exported_path": "images/e67a9089721c392843288ec4ef671a21a43cf404667799de302148dc73d618d7.png"
+    },
+    {
+      "path": "wechat/emojies/sister/surprise_cat_2.png",
+      "bytes": 6010,
+      "sha256": "32708ff898e672c5f19c4065c92b059a217afdfca092231d516cc33e11875ab3",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 78,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        78
+      ],
+      "trim_available": false,
+      "exported_path": "images/32708ff898e672c5f19c4065c92b059a217afdfca092231d516cc33e11875ab3.png"
+    },
+    {
+      "path": "wechat/emojies/sister/wronged.png",
+      "bytes": 17212,
+      "sha256": "8e454c575dfe2ab55623a8d0a4029ac808c84fa8e2cb6aa5dbd19cee3cb0119e",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 80,
+      "height": 119,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        80,
+        119
+      ],
+      "trim_available": false,
+      "exported_path": "images/8e454c575dfe2ab55623a8d0a4029ac808c84fa8e2cb6aa5dbd19cee3cb0119e.png"
+    },
+    {
+      "path": "wechat/photos/bedroom1.png",
+      "bytes": 1399958,
+      "sha256": "1fa2c8ea6dbbb97bd6621a3251a1ffcce2c82b72ef1b08b94bbf5d0c5d41c544",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 1024,
+      "height": 1024,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        1024,
+        1024
+      ],
+      "trim_available": false,
+      "exported_path": "images/1fa2c8ea6dbbb97bd6621a3251a1ffcce2c82b72ef1b08b94bbf5d0c5d41c544.png"
+    },
+    {
+      "path": "wechat/photos/bedroom2.png",
+      "bytes": 1324170,
+      "sha256": "c15cda9f512e70dc6185de05a8f472e9b2ac03024b28c9e08e1f7d33721140b1",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 1024,
+      "height": 1024,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        1024,
+        1024
+      ],
+      "trim_available": false,
+      "exported_path": "images/c15cda9f512e70dc6185de05a8f472e9b2ac03024b28c9e08e1f7d33721140b1.png"
+    },
+    {
+      "path": "wechat/photos/bedroom3.png",
+      "bytes": 1136345,
+      "sha256": "9a548b31d73c25dbe2e7fca64454bc645e5e1b4143e53a76d48196fd3a1d798e",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 1024,
+      "height": 1024,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        1024,
+        1024
+      ],
+      "trim_available": false,
+      "exported_path": "images/9a548b31d73c25dbe2e7fca64454bc645e5e1b4143e53a76d48196fd3a1d798e.png"
+    },
+    {
+      "path": "wechat/photos/bedroom4.png",
+      "bytes": 1860804,
+      "sha256": "7e55b1a3209fea9221db38eeff7aa0828691c5b15244db1264fcbf83bf5d0914",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 1024,
+      "height": 1024,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        1024,
+        1024
+      ],
+      "trim_available": false,
+      "exported_path": "images/7e55b1a3209fea9221db38eeff7aa0828691c5b15244db1264fcbf83bf5d0914.png"
+    },
+    {
+      "path": "wechat/photos/bedroom5.png",
+      "bytes": 1826660,
+      "sha256": "c0c770546ee68664608b3796a29fa872f8520a9a17776dfe30c7b40887854698",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 1024,
+      "height": 1024,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        1024,
+        1024
+      ],
+      "trim_available": false,
+      "exported_path": "images/c0c770546ee68664608b3796a29fa872f8520a9a17776dfe30c7b40887854698.png"
+    },
+    {
+      "path": "wechat/photos/bedroom6.png",
+      "bytes": 1867001,
+      "sha256": "0738bfe208a7bb7e397129e1532475c32b9cd8207dd06d4446a27d7919233fae",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 1024,
+      "height": 1024,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        1024,
+        1024
+      ],
+      "trim_available": false,
+      "exported_path": "images/0738bfe208a7bb7e397129e1532475c32b9cd8207dd06d4446a27d7919233fae.png"
+    },
+    {
+      "path": "wechat/photos/bedroom7.png",
+      "bytes": 1133335,
+      "sha256": "753921f526a1cc26d045b4a4e382f1f9c7534c8d04ffe9577ba5e9b59ecf0c31",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 1024,
+      "height": 1024,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        1024,
+        1024
+      ],
+      "trim_available": false,
+      "exported_path": "images/753921f526a1cc26d045b4a4e382f1f9c7534c8d04ffe9577ba5e9b59ecf0c31.png"
+    },
+    {
+      "path": "wechat/photos/pee1.png",
+      "bytes": 1883166,
+      "sha256": "25ede093466eb041a5cd036c5aada0b958e0586e7f3e42f5fbebe740bf82ec35",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 1024,
+      "height": 1024,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        1024,
+        1024
+      ],
+      "trim_available": false,
+      "exported_path": "images/25ede093466eb041a5cd036c5aada0b958e0586e7f3e42f5fbebe740bf82ec35.png"
+    },
+    {
+      "path": "wechat/photos/pee2.png",
+      "bytes": 1631224,
+      "sha256": "b99a239763d223dd591c7c38463de22a785695c301ccdb062b989399dd19f6be",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 1024,
+      "height": 1024,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        1024,
+        1024
+      ],
+      "trim_available": false,
+      "exported_path": "images/b99a239763d223dd591c7c38463de22a785695c301ccdb062b989399dd19f6be.png"
+    },
+    {
+      "path": "wechat/ui/chat_base.png",
+      "bytes": 637654,
+      "sha256": "05db81372e7a5eefb44a7255de05c299726a943132936dc6a983a89538c6cab2",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 994,
+      "height": 1592,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        994,
+        1592
+      ],
+      "trim_available": false,
+      "exported_path": "images/05db81372e7a5eefb44a7255de05c299726a943132936dc6a983a89538c6cab2.png"
+    },
+    {
+      "path": "wechat/ui/entering....png",
+      "bytes": 5846,
+      "sha256": "6a11d8961efd86be01e2efd25af21a98940af3ddc777f57bafb4f3388ef1a226",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 260,
+      "height": 90,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        260,
+        90
+      ],
+      "trim_available": false,
+      "exported_path": "images/6a11d8961efd86be01e2efd25af21a98940af3ddc777f57bafb4f3388ef1a226.png"
+    },
+    {
+      "path": "wechat/ui/luck_money.png",
+      "bytes": 687228,
+      "sha256": "2ac4d0f23dd05fe731e57b248329d18ebabc44d81e94272b7a6f1a2d120fc0fb",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 994,
+      "height": 1592,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        994,
+        1592
+      ],
+      "trim_available": false,
+      "exported_path": "images/2ac4d0f23dd05fe731e57b248329d18ebabc44d81e94272b7a6f1a2d120fc0fb.png"
+    },
+    {
+      "path": "wechat/ui/luck_money_icon.png",
+      "bytes": 5690,
+      "sha256": "390042d36acf169d9e22c154c5f42caa9dccd56074138b1df89a9a44f90bde42",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 79,
+      "height": 118,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        79,
+        118
+      ],
+      "trim_available": false,
+      "exported_path": "images/390042d36acf169d9e22c154c5f42caa9dccd56074138b1df89a9a44f90bde42.png"
+    },
+    {
+      "path": "wechat/ui/wechat.png",
+      "bytes": 3647,
+      "sha256": "88d4adf6dbbb622da15d7e1c41f140b8277e140b2fc667480ae0a27bbbb2012d",
+      "category": "wechat",
+      "license": "unchanged; verify original rights before redistribution",
+      "width": 64,
+      "height": 64,
+      "frames": 1,
+      "opaque_bounds": [
+        0,
+        0,
+        64,
+        64
+      ],
+      "trim_available": false,
+      "exported_path": "images/88d4adf6dbbb622da15d7e1c41f140b8277e140b2fc667480ae0a27bbbb2012d.png"
+    }
+  ],
+  "summary": {
+    "images": 50,
+    "bytes": 15724437,
+    "duplicates": 1,
+    "trim_candidates": 0,
+    "errors": 0
+  }
+}

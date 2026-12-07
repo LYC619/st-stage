@@ -268,7 +268,8 @@ function migratePhone(
     typeof raw.y === 'number' &&
     Number.isFinite(raw.x + raw.y)
   ) {
-    return { x: raw.x, y: raw.y, open: typeof raw.open === 'boolean' ? raw.open : fallback.open }
+    return { x: raw.x, y: raw.y, open: typeof raw.open === 'boolean' ? raw.open : fallback.open,
+      ...(typeof raw.width === 'number' && Number.isFinite(raw.width) ? { width: Math.round(Math.max(280, Math.min(640, raw.width))) } : {}) }
   }
   return fallback
 }

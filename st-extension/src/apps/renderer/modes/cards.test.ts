@@ -26,7 +26,7 @@ beforeEach(() => {
 })
 
 describe('mountCardsMode', () => {
-  it('previews branch text, remembers a choice across remount and protects an edited draft', () => {
+  it('previews branch text, remembers a choice across remount and protects an edited draft', async () => {
     const root = document.createElement('div'); document.body.append(root)
     const value = block(); value.cards[0].branch = 'Possible scene\n<img src=x onerror=alert(1)>'
     let saved: string | null = null
@@ -38,12 +38,30 @@ describe('mountCardsMode', () => {
     expect(root.querySelector('img')).toBeNull()
     expect(insertDraft).not.toHaveBeenCalled()
     root.querySelector<HTMLButtonElement>('.st-render-card-remember')!.click()
+    await vi.waitFor(() => expect(root.querySelector('.st-render-card-saved')).not.toBeNull())
     expect(saved).toBe('advance'); first.destroy()
     mountCardsMode(root, value, deps)
     expect(root.querySelector('.st-render-card-saved')?.getAttribute('data-card-id')).toBe('advance')
     selectButtons(root)[1].click(); expect(saved).toBe('advance')
     expect(root.querySelector('.st-render-card-saved')?.getAttribute('data-card-id')).toBe('advance')
-    root.querySelector<HTMLButtonElement>('.st-render-cards-reset')!.click(); expect(saved).toBeNull()
+    root.querySelector<HTMLButtonElement>('.st-render-cards-reset')!.click(); await vi.waitFor(() => expect(root.querySelector('.st-render-card-saved')).toBeNull()); expect(saved).toBeNull()
+  })
+  it('keeps generated previews for retry after asynchronous save failure, without another AI request', async () => {
+    const root = document.createElement('div'); document.body.append(root)
+    const branches = [{ id: 'advance', text: 'A possible scene' }, { id: 'rest', text: 'A restful scene' }]
+    const generateBranches = vi.fn(async () => branches)
+    const writeBranches = vi.fn().mockResolvedValueOnce({ ok: false, error: 'Disk readback failed' }).mockResolvedValueOnce({ ok: true })
+    mountCardsMode(root, block(), { getSettings: defaultRendererSettings, generateBranches,
+      choiceMemory: { isCurrent: () => true, read: () => null, write: () => ({ ok: true }), writeBranches } })
+    root.querySelector<HTMLButtonElement>('.st-render-branches-generate')!.click()
+    expect(root.querySelector<HTMLButtonElement>('.st-render-card-remember')!.disabled).toBe(true)
+    expect([...root.querySelectorAll('button')].find(button => button.textContent === '取消推演')!.disabled).toBe(false)
+    await vi.waitFor(() => expect(root.textContent).toContain('Disk readback failed'))
+    expect(root.querySelectorAll('.st-render-card-branch')).toHaveLength(2)
+    const retry = [...root.querySelectorAll('button')].find(button => button.textContent === '重试保存分支')!
+    expect(retry.hidden).toBe(false); retry.click()
+    await vi.waitFor(() => expect(root.textContent).toContain('分支已保存'))
+    expect(generateBranches).toHaveBeenCalledTimes(1); expect(writeBranches).toHaveBeenCalledTimes(2)
   })
   it('does not insert a stale message action after the conversation changed', () => {
     const root = document.createElement('div'); document.body.append(root)

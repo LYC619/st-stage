@@ -43,13 +43,15 @@ function clone<T>(v: T): T {
 }
 
 /**
- * 用 schema 默认值补齐状态里缺失的路径（快照存在后新定义的变量不会凭空出现在旧快照里——
- * 不补齐会导致树上看不到、注入里出现 undefined）。已有值一律不动，返回新对象。
+ * 用 schema 默认值补齐快照之后新增的变量。
+ * initializedPaths 记录快照已初始化的定义；这些路径缺失代表明确删除，不能重新填默认值。
+ * 旧快照没有此记录，保持补齐默认值的兼容行为。已有值一律不动，返回新对象。
  */
-export function fillDefaults(state: Record<string, unknown>, schema: VariableSchema): Record<string, unknown> {
+export function fillDefaults(state: Record<string, unknown>, schema: VariableSchema, initializedPaths: readonly string[] = []): Record<string, unknown> {
   const next = clone(state)
+  const initialized = new Set(initializedPaths)
   for (const def of schema.variables) {
-    if (getNested(next, def.key) === undefined) setNested(next, def.key, clone(def.default))
+    if (!initialized.has(def.key) && getNested(next, def.key) === undefined) setNested(next, def.key, clone(def.default))
   }
   return next
 }
@@ -280,10 +282,11 @@ export function buildInjection(
   const visible = schema.variables.filter((v) => !v.hidden)
 
   // ① 当前状态
-  const stateLines = visible.map((v) => {
+  const stateLines = visible.flatMap((v) => {
     const value = getNested(state, v.key)
+    if (value === undefined) return []
     const desc = v.description ? `  // ${v.description}` : ''
-    return `  ${v.key}: ${JSON.stringify(value)}${desc}`
+    return [`  ${v.key}: ${JSON.stringify(value)}${desc}`]
   })
 
   // ② 逐变量更新规则：自动约束行（类型/范围/枚举）+ 用户自定义 check 行

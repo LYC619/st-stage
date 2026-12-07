@@ -1,4 +1,4 @@
-import { normalizeTag, sanitizePackName } from './naming'
+import { TAG_MAX_LENGTH, normalizeTag, sanitizePackName } from './naming'
 import type { PluginSettings, Sprite, SpritePack } from './types'
 
 export interface StoryKeyParts {
@@ -71,12 +71,16 @@ function uniqueTag(pack: SpritePack, raw: string): string {
   const base = normalizeTag(raw) || normalizeTag(fallback)
   const used = new Set(pack.sprites.map((sprite) => sprite.tag))
   if (!used.has(base)) return base
-  for (let suffix = 2; ; suffix += 1) {
+  // Every suffix survives normalization, so at most used.size occupied candidates can be skipped.
+  for (let suffix = 2; suffix <= used.size + 2; suffix += 1) {
     const suffixText = ` ${suffix}`
-    const stem = Array.from(base).slice(0, Math.max(1, 20 - suffixText.length)).join('')
+    let stem = base.slice(0, TAG_MAX_LENGTH - suffixText.length)
+    // Match normalizeTag's UTF-16 limit without leaving half of an emoji at the boundary.
+    if (/[\uD800-\uDBFF]$/.test(stem)) stem = stem.slice(0, -1)
     const candidate = normalizeTag(`${stem}${suffixText}`)
     if (!used.has(candidate)) return candidate
   }
+  throw new Error('无法为剧情图片生成唯一名称。')
 }
 
 function clean(value: unknown): string {

@@ -18,8 +18,8 @@ App 打开时只读取角色清单。聊天清单在展开角色或执行批量�
 
 当前 ZIP 路径为 `settings.json`、`characters/`、`chats/`、`worlds/` 和 `OpenAI Settings/`。群组/群聊、Persona、图片附件、其他模型后端预设、主题、快捷回复和向量索引不在 v1 导出范围内；页面不会把本包宣称为完整账户备份。
 
-2026-11-04 已在隔离 SillyTavern 1.18.0 中核对实际下载内容，并用新测试用户通过宿主逐类接口导入角色 PNG、聊天 JSONL、世界书、预设及最小设置，刷新后再次核对。此证据不代表有原生整包 ZIP 一键导入功能；完整账户恢复仍需酒馆自己的备份流程。最终构建与统一实测步骤见 [统一验收](../../../../docs/maintenance/UNIFIED-ACCEPTANCE.md)。
+2026-12-06 新增「导入 ZIP / 账户恢复」入口。在线导入支持上述五类资源，包含路径／大小／CRC 校验、角色映射、同名冲突预览、替换前备份、逐项回读、取消与恢复记录。完整账户 ZIP 可用原生接口下载；ST 1.18／1.19.1 无整包恢复 HTTP 接口，由附带离线工具处理完整用户目录，保留原目录用于回退。操作、大小限制及密钥规则见 [备份恢复](../../../../docs/BACKUP-RESTORE.md)，最新验证见 [CURRENT](../../../../docs/maintenance/CURRENT.md)。
 
 `bridge.ts` 集中了 ST HTTP 端点。若目标 ST 版本的端点返回结构不同，只需要调整该文件，不要改 UI 和 zip 打包层。
 
-当前桥接按 SillyTavern release 端点实现：角色 `/api/characters/all`、聊天列表 `/api/characters/chats`、聊天正文 `/api/chats/get`、世界书 `/api/worldinfo/list` + `/api/worldinfo/get`、预设和全局设置 `/api/settings/get`、角色 PNG `/api/characters/export`。全局正则使用 ST 的 `extension_settings.regex` 字段。这是“导出一个新数据包”，不会把包写回 ST，也不维护增量或删除语义。导出失败时不会下载半成品 ZIP。
+桥接使用 SillyTavern 原生按类型接口。全局正则使用 `extension_settings.regex`；在线设置导入仅更新白名单部分，并通过宿主内存更新和立即保存避免后续覆盖。导出失败不下载半成品；导入失败停止后续写入并记录已完成／结果未明项目。完整账户恢复是停止酒馆后的目录替换，不使用在线文件删除接口。

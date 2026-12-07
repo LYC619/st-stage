@@ -59,6 +59,9 @@ export interface ConversationScope {
   loreText?: string
   chronicleText?: string
   calendarText?: string
+  appointmentText?: string
+  journalText?: string
+  strictKnowledge?: boolean
   memoryWarnings?: string[]
   externalState: ExternalCharacterState
 }

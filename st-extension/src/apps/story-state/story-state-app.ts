@@ -38,6 +38,8 @@ export function createStoryStateApp(): PhoneApp {
       let selected = deepLink?.tab ? Math.max(0, TAB_KEYS.indexOf(deepLink.tab as typeof TAB_KEYS[number])) : 0
       let snapshot: StoryStateSnapshot | undefined
       let alive = true, loadId = 0, loadError = '', pendingAppendDraft = ''
+      let editError = ''
+      const drafts = new Map<string, string>()
       const composer = createComposerBridge(), timers = new Set<ReturnType<typeof setTimeout>>()
 
       const root = text('div', 'ss-root', '')
@@ -129,12 +131,28 @@ export function createStoryStateApp(): PhoneApp {
           const beforeDate = formatIsoDateFromTime(before.时间), afterDate = formatIsoDateFromTime(after.时间)
           if (afterDate && afterDate !== beforeDate) emitStoryEvent({ type: 'story-date-changed', date: afterDate })
           emitStoryEvent({ type: 'story-state-updated', summary: eventSummary || '手账已更新' })
+          editError = ''
           await sync.refreshInjection()
           if (alive) await load()
         },
-        failed(error) { status.textContent = error instanceof Error ? error.message : '保存手账失败，请重试。' },
+        failed(error) { status.textContent = editError = error instanceof Error ? error.message : '保存手账失败，请重试。' },
       })
       const mutateLocal = edits.enqueue
+
+      function clearSubmittedForm(inputs: HTMLInputElement[]) {
+        const submitted = inputs.map(input => ({ key: input.dataset.draftKey!, value: input.value }))
+        return () => {
+          const visible = [...panel.querySelectorAll<HTMLInputElement>('[data-draft-key]')]
+          // A different edit, tab switch or newer draft must not erase this form.
+          const current = (key: string) => visible.find(input => input.dataset.draftKey === key)?.value ?? drafts.get(key)
+          if (submitted.some(({ key, value }) => current(key) !== value)) return
+          for (const { key } of submitted) {
+            drafts.delete(key)
+            const input = visible.find(input => input.dataset.draftKey === key)
+            if (input) delete input.dataset.draftKey
+          }
+        }
+      }
 
       function draftButton(label: string, draft: string): HTMLButtonElement {
         const button = document.createElement('button')
@@ -176,24 +194,28 @@ export function createStoryStateApp(): PhoneApp {
         wrap.append(text('span', '', labelText))
         const input = document.createElement('input')
         input.type = type
-        input.value = value
+        const key = `${selected}:${labelText}`
+        input.value = drafts.get(key) ?? value
+        input.dataset.draftKey = key
+        input.oninput = () => drafts.set(key, input.value)
         input.placeholder = placeholder
         wrap.append(input)
         return { wrap, input }
       }
 
       function render() {
+        for (const input of panel.querySelectorAll<HTMLInputElement>('[data-draft-key]')) drafts.set(input.dataset.draftKey!, input.value)
         const current = sync.status()
         const connected = !!getStoryAiConfig(ctx)
-        syncBtn.textContent = current.busy ? '整理中… · 取消' : '立即整理'
-        syncBtn.disabled = !current.busy && (!connected || snapshot?.backend === 'mvu')
+        syncBtn.textContent = current.saving ? '正在保存…' : current.busy ? '整理中… · 取消' : current.hasPending ? '重试保存整理结果' : '立即整理'
+        syncBtn.disabled = current.saving || !current.busy && ((!connected && !current.hasPending) || snapshot?.backend === 'mvu')
         syncBtn.hidden = snapshot?.backend === 'mvu'
         aiHint.textContent = connected ? '' : '在下方「设置」连上幕后 AI 后，就能随对话帮你打理旅途时辰与随身行囊啦'
         aiHint.hidden = connected
         aiHubSlot.replaceChildren(renderStoryAiSetupCard(ctx, () => { render(); void sync.refreshInjection() }))
 
-        if (loadError || current.error || current.busy) {
-          status.textContent = loadError || current.error || '正在后台整理…'
+        if (loadError || editError || current.error || current.busy) {
+          status.textContent = loadError || editError || current.error || '正在后台整理…'
         } else if (!pendingAppendDraft) {
           status.textContent = ''
         }
@@ -204,6 +226,10 @@ export function createStoryStateApp(): PhoneApp {
         })
         panel.setAttribute('aria-labelledby', buttons[selected].id)
         panel.replaceChildren()
+        if (current.hasPending && !current.busy) {
+          const discard = document.createElement('button'); discard.type = 'button'; discard.textContent = '放弃未保存的整理结果'
+          discard.onclick = () => sync.cancel(); panel.append(discard)
+        }
         panel.classList.toggle('ss-inventory', selected === 2)
 
         if (!snapshot) { source.textContent = ''; return }
@@ -268,7 +294,7 @@ export function createStoryStateApp(): PhoneApp {
                   ...(working.位置 && typeof working.位置 === 'object' ? working.位置 as Record<string, unknown> : {}),
                   ...location,
                 }
-              }, '时空坐标已校准')
+              }, '时空坐标已校准', clearSubmittedForm([dateF.input, showF.input, regionF.input, placeF.input, detailF.input]))
             }
             editor.append(sum, dateF.wrap, showF.wrap, regionF.wrap, placeF.wrap, detailF.wrap, saveBtn)
             panel.append(editor)
@@ -339,7 +365,7 @@ export function createStoryStateApp(): PhoneApp {
                 const list = Array.isArray(working.任务) ? [...(working.任务 as unknown[])] : []
                 list.push({ id: safeRandomId(), 标题: titleVal, 描述: description, 状态: '进行中', 时间: formatTime(state.时间) === '尚未记录' ? '' : formatTime(state.时间), 奖励: reward })
                 working.任务 = list
-              }, `记下新委托：${titleVal}`)
+              }, `记下新委托：${titleVal}`, clearSubmittedForm([titleF.input, descF.input, rewardF.input]))
             }
             adder.append(sum, titleF.wrap, descF.wrap, rewardF.wrap, addBtn)
             panel.append(adder)
@@ -418,7 +444,7 @@ export function createStoryStateApp(): PhoneApp {
                   : Object.values(working.背包 as Record<string, unknown> ?? {})
                 list.push({ id: safeRandomId(), 名称: nameVal, 数量: qtyVal, 描述: description, 稀有度: rarity })
                 working.背包 = list
-              }, `收纳了 ${nameVal} ×${qtyVal}`)
+              }, `收纳了 ${nameVal} ×${qtyVal}`, clearSubmittedForm([nameF.input, qtyF.input, rarityF.input, descF.input]))
             }
             adder.append(sum, nameF.wrap, qtyF.wrap, rarityF.wrap, descF.wrap, addBtn)
             panel.append(adder)
@@ -487,7 +513,7 @@ export function createStoryStateApp(): PhoneApp {
                   : Object.values(working.技能 as Record<string, unknown> ?? {})
                 list.push({ id: safeRandomId(), 名称: nameVal, 类型: type, 等级: lvlVal, 熟练度: profVal, 描述: description })
                 working.技能 = list
-              }, `记下新能力：${nameVal}`)
+              }, `记下新能力：${nameVal}`, clearSubmittedForm([nameF.input, typeF.input, lvlF.input, profF.input, descF.input]))
             }
             adder.append(sum, nameF.wrap, typeF.wrap, lvlF.wrap, profF.wrap, descF.wrap, addBtn)
             panel.append(adder)
@@ -512,7 +538,7 @@ export function createStoryStateApp(): PhoneApp {
 
       const offSync = sync.subscribe(() => { render(); if (!sync.status().busy) void load() })
       const offVars = subscribeVarEvents(() => { void load() })
-      const offChange = ctx.onCharacterChanged(() => { edits.invalidate(); void load() })
+      const offChange = ctx.onCharacterChanged(() => { edits.invalidate(); drafts.clear(); editError = ''; panel.replaceChildren(); void load() })
       render()
       void load()
       cleanup = () => {
