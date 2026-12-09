@@ -195,7 +195,8 @@ export function resolveCharacterAvatarUrl(avatar?: string): string | undefined {
   const trimmed = avatar.trim()
   if (!trimmed) return undefined
 
-  if (/^(?:https?:|\/|data:|blob:)/i.test(trimmed)) {
+  // `\/(?!\/)` 拒绝协议相对地址；data: 只收位图 base64，防第三方角色卡借头像追踪
+  if (/^(?:https?:|\/(?!\/)|data:image\/(?:png|jpeg|webp|gif);base64,|blob:)/i.test(trimmed)) {
     return trimmed
   }
 

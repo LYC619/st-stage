@@ -529,7 +529,8 @@
         "invalid_enum": "{{value}} 不在可选范围 [{{options}}] 里",
         "json": "JSON 解析失败：{{error}}",
         "missing_value": "{{op}} 操作缺少 value",
-        "corrected": "已修正为 {{value}}"
+        "corrected": "已修正为 {{value}}",
+        "array_index": "数组下一级必须是数字下标"
       },
       "legacy": {
         "trailing": "调用后存在不允许的尾随内容",

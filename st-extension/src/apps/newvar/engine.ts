@@ -249,7 +249,10 @@ export function applyOps(
         continue
       }
       // 无 schema（自由模式）：不设门禁，直接写
-      setNested(next, op.path, op.value)
+      if (!setNested(next, op.path, op.value)) {
+        log.push({ path: op.path, status: 'rejected', detail: t('apps.newvar.errors.array_index', "数组下一级必须是数字下标") })
+        continue
+      }
       log.push({ path: op.path, status: 'accepted' })
       continue
     }
@@ -258,7 +261,10 @@ export function applyOps(
       log.push({ path: op.path, status: 'rejected', detail: outcome.error })
       continue
     }
-    setNested(next, op.path, outcome.value)
+    if (!setNested(next, op.path, outcome.value)) {
+      log.push({ path: op.path, status: 'rejected', detail: t('apps.newvar.errors.array_index', "数组下一级必须是数字下标") })
+      continue
+    }
     log.push({
       path: op.path,
       status: outcome.corrected ? 'corrected' : 'accepted',

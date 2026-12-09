@@ -7,6 +7,7 @@ import { hasContactIdentity } from '../wechat/contact-identity'
 import { conversationsForStory } from '../wechat/story-conversations'
 import { conversationScope } from '../wechat/conversations'
 import type { Contact, ContactState, Conversation, ChatMessage, WeChatAppData } from '../wechat/types'
+import { safeImportedImageUrl } from '../shared/safe-image-url'
 const record = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
 const text = (value: unknown, max: number) => typeof value === 'string' ? value.slice(0, max) : ''
 const number = (value: unknown, fallback = 0) => typeof value === 'number' && Number.isFinite(value) ? value : fallback
@@ -23,13 +24,15 @@ function contactState(value: unknown): ContactState {
 function messages(value: unknown[]): ChatMessage[] {
   return value.flatMap(value => {
     const raw = record(value), time = record(raw.time), asset = record(raw.asset)
+    const assetFile = safeImportedImageUrl(asset.file)
+    if (typeof asset.file === 'string' && asset.file && !assetFile) console.warn('[st-stage:journal] 章节快照中的图片地址不受信任，已丢弃附件图片')
     if (!['player', 'contact', 'system'].includes(String(raw.sender)) || !['text', 'emoji', 'image', 'red_packet', 'voice'].includes(String(raw.type)) || typeof raw.content !== 'string') return []
     return [{ sender: raw.sender as ChatMessage['sender'], type: raw.type as ChatMessage['type'], content: raw.content,
       time: { day: number(time.day, 1), hour: number(time.hour), minute: number(time.minute) },
       ...(typeof raw.id === 'string' ? { id: raw.id } : {}), ...(typeof raw.contactId === 'string' ? { contactId: raw.contactId } : {}),
       ...(typeof raw.authorName === 'string' ? { authorName: raw.authorName } : {}), ...(typeof raw.note === 'string' ? { note: raw.note } : {}),
       ...(raw.emojiSource === 'player' || raw.emojiSource === 'contact' ? { emojiSource: raw.emojiSource } : {}),
-      ...(typeof asset.file === 'string' ? { asset: { name: text(asset.name, 1000), description: text(asset.description, 2000), file: asset.file, ...(typeof asset.id === 'string' ? { id: asset.id } : {}) } } : {}) } as ChatMessage]
+      ...(assetFile ? { asset: { name: text(asset.name, 1000), description: text(asset.description, 2000), file: assetFile, ...(typeof asset.id === 'string' ? { id: asset.id } : {}) } } : {}) } as ChatMessage]
   })
 }
 

@@ -529,7 +529,8 @@
         "invalid_enum": "{{value}} is not one of the allowed choices [{{options}}]",
         "json": "JSON parsing failed: {{error}}",
         "missing_value": "{{op}} operation is missing value",
-        "corrected": "Corrected to {{value}}"
+        "corrected": "Corrected to {{value}}",
+        "array_index": "The level below an array must be a numeric index"
       },
       "legacy": {
         "trailing": "Unexpected content after the call",

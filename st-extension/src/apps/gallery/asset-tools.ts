@@ -1,6 +1,7 @@
 import type { SpritePack } from '../../../../core/types'
 import { exportPack, isSafeSpriteUrl } from '../../../../core/pack-io'
 import type { ExportFile } from '../cloud-export/types'
+import { isMobile } from '../butler/bridge'
 export interface PixelBounds { x: number; y: number; width: number; height: number }
 /** Alpha > 0 preserves soft antialiased edges; an empty image has no crop. */
 export function opaqueBounds(pixels: Uint8ClampedArray, width: number, height: number): PixelBounds | undefined {
@@ -34,8 +35,17 @@ function imageElement(url: string, signal: AbortSignal): Promise<HTMLImageElemen
     signal.addEventListener('abort', abort, { once: true }); image.src = url
   })
 }
-export async function auditPack(pack: SpritePack, signal: AbortSignal, progress: (rows: AssetAudit[]) => void): Promise<AssetAudit[]> {
-  const rows: AssetAudit[] = [], originals: Array<{ bytes: Uint8Array; tag: string }> = []; let total = 0
+/** 移动端标签页内存小：批次与像素上限按设备收紧，防止整理大图包时崩溃。 */
+export function auditLimits(mobile: boolean) {
+  return mobile ? { batchBytes: 24 * 1024 * 1024, pixels: 4_000_000, label: '24 MB', pixelLabel: '400 万' } : { batchBytes: 96 * 1024 * 1024, pixels: 16_000_000, label: '96 MB', pixelLabel: '1600 万' }
+}
+/** 只保留摘要做去重，不在内存里囤积每张图的原始字节（旧实现为 O(n²) 逐字节比较）。 */
+export async function digestHex(bytes: Uint8Array): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  return `${bytes.length}:${Array.from(hash, byte => byte.toString(16).padStart(2, '0')).join('')}`
+}
+export async function auditPack(pack: SpritePack, signal: AbortSignal, progress: (rows: AssetAudit[]) => void, mobile = isMobile()): Promise<AssetAudit[]> {
+  const rows: AssetAudit[] = [], originals = new Map<string, string>(), limits = auditLimits(mobile); let total = 0
   if (pack.sprites.length > 200) throw new Error('每次最多整理 200 张，请先拆分图包。')
   for (const [index, sprite] of pack.sprites.entries()) {
     signal.throwIfAborted()
@@ -48,19 +58,20 @@ export async function auditPack(pack: SpritePack, signal: AbortSignal, progress:
       const blob = await limitedBlob(response, task)
       if (!/^image\/(png|jpe?g|webp|gif|avif|bmp)$/i.test(blob.type)) throw new Error('图源未返回受支持的位图类型。')
       const bytes = new Uint8Array(await blob.arrayBuffer()); total += bytes.length
-      if (total > 96 * 1024 * 1024) throw new Error('本批图片超过 96 MB，请拆分图包。')
+      if (total > limits.batchBytes) throw new Error(`本批图片超过 ${limits.label}，请拆分图包。`)
       row.bytes = bytes.length
-      const duplicate = originals.find(item => item.bytes.length === bytes.length && item.bytes.every((value, i) => value === bytes[i]))
-      if (duplicate) row.duplicateOf = duplicate.tag
-      else originals.push({ bytes, tag: sprite.tag })
+      const digest = await digestHex(bytes), duplicate = originals.get(digest)
+      if (duplicate) row.duplicateOf = duplicate
+      else originals.set(digest, sprite.tag)
       row.data = await dataUri(blob)
       // Animated GIF/WebP/APNG are kept byte-for-byte; no automatic frame flattening.
-      const marker = new TextDecoder('latin1').decode(bytes)
+      // ANIM (WebP) / acTL (APNG) 位于文件头部，只解码前 64 KB，避免整图再复制一份字符串。
+      const marker = new TextDecoder('latin1').decode(bytes.subarray(0, 64 * 1024))
       const animated = blob.type === 'image/gif' || marker.includes('ANIM') || marker.includes('acTL')
       const url = URL.createObjectURL(blob)
       try {
         const image = await imageElement(url, task); row.width = image.naturalWidth; row.height = image.naturalHeight
-        if (row.width * row.height > 16_000_000) throw new Error('像素超过 1600 万，保留原图但跳过透明裁边。')
+        if (row.width * row.height > limits.pixels) throw new Error(`像素超过 ${limits.pixelLabel}，保留原图但跳过透明裁边。`)
         if (!animated) {
           const canvas = document.createElement('canvas'); canvas.width = row.width; canvas.height = row.height
           const context = canvas.getContext('2d'); if (!context) throw new Error('浏览器不支持画布处理。')
@@ -77,7 +88,7 @@ export async function auditPack(pack: SpritePack, signal: AbortSignal, progress:
       signal.throwIfAborted(); row.error = error instanceof Error ? error.message : '图片处理失败。'; console.warn('[st-stage:assets] 图片整理失败', sprite.tag, error)
     }
     rows.push(row); progress([...rows])
-    if (total > 96 * 1024 * 1024) throw new Error('本批图片超过 96 MB，请拆分后重试。')
+    if (total > limits.batchBytes) throw new Error(`本批图片超过 ${limits.label}，请拆分后重试。`)
   }
   return rows
 }

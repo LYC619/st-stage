@@ -9,6 +9,7 @@ import { createStoryContact } from '../wechat/contact-identity'
 import { JOURNAL_KEY, imageUrl, record, strings, text, sceneCondition, type Scene } from './model'
 import { readJournal } from './repository'
 import { parsePlayExtras, type PlayExtras } from './pack-options'
+import { safeImportedImageUrl } from '../shared/safe-image-url'
 
 export interface PlayPack extends PlayExtras {
   format: 'st-stage-play@1'; name: string; description: string; rules: string; strictKnowledge: boolean
@@ -32,6 +33,7 @@ export function parsePlayPack(value: unknown): PlayPack {
   const scenes = (raw.scenes as unknown[]).map(value => {
     const row = record(value), background = text(row.background, 512000), portrait = text(row.portrait, 512000)
     if (!text(row.name, 100) || (background && !imageUrl(background)) || (portrait && !imageUrl(portrait))) throw new Error('场景名称或图片地址有误。')
+    if ((background && !safeImportedImageUrl(background)) || (portrait && !safeImportedImageUrl(portrait))) throw new Error('场景图片只能使用本地图片、常用图床地址或 256 KB 以内的内嵌图片。')
     const condition = sceneCondition(row.condition)
     if (condition?.invalid || condition?.event) throw new Error('玩法场景的日期或时段有误；事件条件请在导入后关联当前故事记录。')
     return { name: text(row.name, 100), keywords: strings(row.keywords, 12), background, portrait, weather: text(row.weather, 100), state: text(row.state, 500), ...(condition ? { condition } : {}) }
