@@ -41,10 +41,12 @@ export function createImportBridge(): ImportBridge {
     },
     async backup(target, signal) {
       const { entry, name, owner } = target
-      if (!target.conflict) return undefined
+      // P2-1: chats are written with force:true, so re-check existence right before writing.
+      if (!target.conflict && entry.kind !== 'chat') return undefined
       if (entry.kind === 'character') return { path: `characters/${name}.png`, data: await source.readCharacterCard({ id: name, avatar: `${name}.png`, name, chats: [] }, signal) }
       if (entry.kind === 'chat') {
         const data = await request('/api/chats/get', { avatar_url: `${owner}.png`, file_name: name }, signal)
+        if (!target.conflict && (!Array.isArray(data) || data.length === 0)) return undefined
         if (!Array.isArray(data)) throw new Error('无法备份原聊天，已停止恢复。')
         return { path: `chats/${owner}/${name}.jsonl`, data: data.map(line => JSON.stringify(line)).join('\n') }
       }

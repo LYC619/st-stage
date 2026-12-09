@@ -152,8 +152,9 @@ function destroyMount(state: MountedBlockState): void {
   state.destroyed = true
   try {
     state.mount.destroy()
-  } catch {
+  } catch (error) {
     // 第三方模式工厂的清理异常不能破坏平台生命周期。
+    console.warn('[st-stage:renderer] 模式清理失败', error)
   }
 }
 

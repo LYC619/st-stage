@@ -109,4 +109,28 @@ describe('chapter attachments', () => {
     expect(f.get().apps.appearance).toMatchObject({ theme: 'aurora' }); expect(readAttachmentRestore()?.status).toBe('undoing')
     await undoChapterAttachments(f.host, f.load); expect(readAttachmentRestore()?.status).toBe('undone')
   })
+  it('keeps the original baseline when a different restore follows an unfinished one, and blocks widening it', async () => {
+    const f = setup(); await saveChapter(f.host, 'One', 'Summary', '', captureAttachments(f.host, all))
+    const chapter = readJournal(f.host).chapters[0]; f.get().apps.appearance = { theme: 'aurora' }
+    const save = f.native.saveMetadata.getMockImplementation()!
+    f.native.saveMetadata.mockImplementationOnce(save).mockImplementationOnce(async () => {})
+    const appearanceOnly = { wechat: false, newvar: false, appearance: true }
+    await expect(restoreChapterAttachments(f.host, chapter, appearanceOnly, f.load)).rejects.toThrow('未保存')
+    expect(readAttachmentRestore()?.status).toBe('pending'); expect(f.get().apps.appearance).toMatchObject({ theme: 'tavern' })
+    await expect(restoreChapterAttachments(f.host, chapter, all, f.load)).rejects.toThrow('尚未完成')
+    expect(readAttachmentRestore()?.previous.appearance).toMatchObject({ theme: 'aurora' })
+  })
+  it('does not report failure when another App advances a field while the save is read back', async () => {
+    const f = setup(); await saveChapter(f.host, 'One', 'Summary', '', captureAttachments(f.host, all))
+    const chapter = readJournal(f.host).chapters[0]; f.get().apps.appearance = { theme: 'aurora' }
+    const impl = f.saveSettings.getMockImplementation()!
+    f.saveSettings.mockImplementationOnce(async () => {
+      f.host.updateSettings({ ...f.get(), apps: { ...f.get().apps, appearance: { theme: 'daylight' } } })
+      await impl()
+    })
+    const appearanceOnly = { wechat: false, newvar: false, appearance: true }
+    await expect(restoreChapterAttachments(f.host, chapter, appearanceOnly, f.load)).resolves.toBeUndefined()
+    expect(readAttachmentRestore()?.status).toBe('done')
+    expect(f.get().apps.appearance).toMatchObject({ theme: 'daylight' })
+  })
 })

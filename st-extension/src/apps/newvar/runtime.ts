@@ -270,8 +270,8 @@ export function createNewvarRuntime(deps: NewvarRuntimeDeps): NewvarRuntime {
       unsubs.push(() => {
         try {
           es.removeListener(event, handler)
-        } catch {
-          // 退订失败不阻塞
+        } catch (error) {
+          console.warn('[st-stage:newvar] 事件退订失败', event, error)
         }
       })
     }
@@ -288,6 +288,9 @@ export function createNewvarRuntime(deps: NewvarRuntimeDeps): NewvarRuntime {
 
   return {
     start() {
+      // P2-4: re-entry must not bind duplicate listeners.
+      for (const off of unsubs) off()
+      unsubs.length = 0
       subscribeEvents()
       reinject()
     },

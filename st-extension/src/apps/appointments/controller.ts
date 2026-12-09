@@ -80,6 +80,7 @@ export function createAppointmentController(host: AppHost, timeoutMs = 60000) {
         console.warn('[st-stage] 约定来信未完成', error)
         state.error = error instanceof Error ? error.message : '来信未完成，可在约定中重试。'
         if (targetId) {
+          attempted.delete(`${story}:${targetId}:${targetRevision}`)
           try {
             await updateAppointments(host, next => {
               const target = next.items.find(item => item.id === targetId)
@@ -96,7 +97,7 @@ export function createAppointmentController(host: AppHost, timeoutMs = 60000) {
     }
   }
   const offMessage = host.onMessageReceived(() => { void trigger() })
-  const offChat = host.onCharacterChanged(() => { cancel(); state.error = ''; queued = true; if (!job) { queued = false; void trigger() } })
+  const offChat = host.onCharacterChanged(() => { cancel(); attempted.clear(); state.error = ''; queued = true; if (!job) { queued = false; void trigger() } })
   const offEvents = onStoryEvent(event => {
     if (event.type === 'appointments-updated') {
       // An edit can invalidate a pending request. Its final write also checks the revision.

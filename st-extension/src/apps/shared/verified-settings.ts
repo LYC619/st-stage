@@ -33,7 +33,15 @@ export function updateVerifiedSettingsApps(ctx: AppHost & Pick<PhoneAppContext, 
           try { settings = record(JSON.parse(payload.settings)) } catch { throw new Error('酒馆返回的账户设置格式有误，无法核对保存。') }
         }
         const savedApps = record(record(record(settings.extension_settings).sprite_overlay).apps)
-        for (const [key, value] of Object.entries(fields)) if (JSON.stringify(savedApps[key]) !== JSON.stringify(value)) throw new Error(`「${key}」设置未保存到酒馆，请重试。`)
+        // P1-2: another App may legitimately advance a field while we await; accept the newer in-memory value.
+        const current = ctx.getSettings().apps
+        for (const [key, value] of Object.entries(fields)) {
+          const saved = JSON.stringify(savedApps[key])
+          if (saved === JSON.stringify(value)) continue
+          const live = JSON.stringify(current[key])
+          if (live !== JSON.stringify(value) && saved === live) continue
+          throw new Error(`「${key}」设置未保存到酒馆，请重试。`)
+        }
       }
     } catch (error) {
       const latest = ctx.getSettings(), apps = { ...latest.apps }

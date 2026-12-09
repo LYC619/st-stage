@@ -3,6 +3,11 @@ import JSZip from 'jszip'
 import { readImportArchive } from './import-archive'
 import { executeImport, planArchive, validateImportTargets } from './import-plan'
 import type { ImportBridge, ImportInventory } from './import-bridge'
+import { minimalRestoreSettings } from './import-settings'
+it('keeps only known regex-script fields from imported settings', () => {
+  const data = minimalRestoreSettings({ extension_settings: { regex: [{ id: 'r1', scriptName: 'n', findRegex: '/a/', replaceString: 'b', __proto_evil: 1, onLoad: 'x' }] } })
+  expect(data.extension_settings?.regex).toEqual([{ id: 'r1', scriptName: 'n', findRegex: '/a/', replaceString: 'b' }])
+})
 const inventory: ImportInventory = { characters: ['Alice'], worlds: ['World'], presets: [], chats: { Alice: ['old'] }, settings: {} }
 async function archive(files: Record<string, string | Uint8Array>) { const zip = new JSZip(); for (const [path, data] of Object.entries(files)) zip.file(path, data); return readImportArchive(await zip.generateAsync({ type: 'uint8array' })) }
 it('previews supported types, skips conflicts and requires a mapped character', async () => {

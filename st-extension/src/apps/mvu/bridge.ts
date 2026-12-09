@@ -330,8 +330,8 @@ export function subscribeVarEvents(handler: () => void): () => void {
     offs.push(() => {
       try {
         es.removeListener(name, h)
-      } catch {
-        // 退订失败不阻塞
+      } catch (error) {
+        console.warn('[st-stage:mvu] 事件退订失败', name, error)
       }
     })
   }

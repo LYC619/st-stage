@@ -41,8 +41,15 @@ export async function applyAttachmentSnapshot(ctx: PhoneAppContext, chapter: Pic
   if (previous.wechat) previous.wechat.conversations = previous.wechat.conversations.filter(row => row.conversation.storyKey === story)
   const selection = { ...selected }
   const { remap } = rehomeState(chapter.state, chapter.sourceStory, story)
+  // P1-1: an unfinished earlier restore keeps the original baseline; never re-capture an already-modified state.
+  const stalePending = existing?.story === story && existing.status === 'pending' && existing.requestKey !== requestKey ? existing : undefined
+  if (stalePending && (Object.keys(selection) as Array<keyof AttachmentSelection>).some(key => selection[key] && !stalePending.selected[key])) {
+    throw new Error('上一次附属设置恢复尚未完成，请先重试原恢复，或选择不超出上次范围的内容。')
+  }
+  const baseline = stalePending ? { ...stalePending.previous } : previous
+  if (stalePending) for (const key of Object.keys(baseline) as Array<keyof ChapterAttachments>) if (!selection[key]) delete baseline[key]
   const restore: RestoreRecord = existing?.story === story && existing.requestKey === requestKey && existing.status === 'pending'
-    ? existing : { v: 1, story, chapterId: chapter.id, previous, selected: selection, status: 'pending', after: settingsMark(ctx, selection, attachmentFields(ctx, chapter.attachments, selection, chapter.id, remap)), requestKey }
+    ? existing : { v: 1, story, chapterId: chapter.id, previous: baseline, selected: selection, status: 'pending', after: settingsMark(ctx, selection, attachmentFields(ctx, chapter.attachments, selection, chapter.id, remap)), requestKey }
   await updateVerifiedChatMetadata(ctx, story, CHAPTER_RESTORE_KEY, '恢复前备份', () => restore)
   await restoreAttachmentSettings(ctx, chapter.attachments, selection, chapter.id, remap, load, assertReady)
   await updateVerifiedChatMetadata(ctx, story, CHAPTER_RESTORE_KEY, '恢复结果', () => ({ ...restore, status: 'done', after: settingsMark(ctx, selection) }))
@@ -65,7 +72,11 @@ export async function undoChapterAttachments(ctx: PhoneAppContext, load?: Settin
       const data = (apps['wechat-sister'] ?? { config: {} }) as WeChatAppData
       const conversations = Object.fromEntries(Object.entries(data.conversations ?? {}).filter(([, conv]) => conv.storyKey !== story || !conv.inheritedFrom))
       for (const { key, conversation } of restore.previous.wechat?.conversations ?? []) conversations[key] = conversation
-      next['wechat-sister'] = { ...data, conversations }
+      // P2-2: drop story-scoped contacts the restore introduced that no conversation references anymore.
+      const used = new Set(Object.values(conversations).flatMap(conv => [conv.contactId, ...conv.memberIds ?? []].filter(Boolean)))
+      const kept = new Set((restore.previous.wechat?.contacts ?? []).map(contact => contact.id))
+      const contacts = Object.fromEntries(Object.entries(data.contacts ?? {}).filter(([id, contact]) => used.has(id) || kept.has(id) || contact.kind !== 'story' || contact.storyKey !== story))
+      next['wechat-sister'] = { ...data, contacts, conversations }
     }
     return next
   }
