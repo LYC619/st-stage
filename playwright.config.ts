@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
+const isCI = Boolean(process.env.CI)
+
 /**
  * 移动端 E2E：跑在 Web 模拟器（pnpm dev）上，验证手机壳/App 页/聊天链路
  * 在小屏触摸设备上的真实表现（视口钳位、点按、拖拽、持久化）。
@@ -10,18 +12,24 @@ export default defineConfig({
   testDir: './e2e',
   // Playwright cleans this directory before a run; keep isolated ST data/candidates outside it.
   outputDir: './test-results/playwright',
-  timeout: 30_000,
+  timeout: isCI ? 60_000 : 30_000,
   fullyParallel: true,
-  reporter: [['list']],
+  forbidOnly: isCI,
+  retries: isCI ? 1 : 0,
+  workers: isCI ? 2 : undefined,
+  reporter: isCI ? [['github'], ['list']] : [['list']],
   use: {
     baseURL: 'http://localhost:3101',
+    locale: 'zh-CN',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
     // Optional installed Chromium channel, e.g. msedge, when Playwright's download is absent.
-    channel: process.env.PLAYWRIGHT_CHANNEL,
+    channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
   },
   webServer: {
     command: 'node node_modules/next/dist/bin/next dev -p 3101',
     url: 'http://localhost:3101',
-    reuseExistingServer: true,
+    reuseExistingServer: !isCI,
     timeout: 180_000,
   },
   projects: [
