@@ -24,7 +24,13 @@
 
 以上均为自动化证据，未在真实 SillyTavern 中做人工验证。
 
+## 双仓正式发布（2026-12-10 21:37）
+
+- 按用户明确授权执行 `node scripts/release-full.mjs --release ../st-stage-ext --output test-results/release-2026-12-10/release-full --publish`，全套门禁（`tsc`、`eslint`、`vitest` 134 文件 / 1411 单测、`verify-i18n-completeness` 875 键 / 968 引用、`verify-docs-apps` 13 App、`test:release` 26/26、`next build`、`buildExtensionPair`）全部通过。
+- 正式版 **0.9.0+202612102137**：源码仓 `main` 正式构建提交 `a5308b6f94269bf3ea89dd20c149972b98d11d8a`，安装仓 `../st-stage-ext` `main` 提交 `394eff02bb1039ba3f83bfd55a83b789ebe0a958`，双仓均已快进推送至 `origin/main`；其余历史本地分支均已合并入 `main`。
+- 发布后实跑 `verify-runtime-parity.mjs --committed --root . --distribution st-distribution --preview public --release ../st-stage-ext`：四处 **66 文件 SHA-256** 与已提交清单全部一致（主包 `bundle.js` 856,415 bytes，SHA-256 `728d4bd7eb28bebbdaf7072a4aef2708b78c5a223c917770855585465624baa7`）。发布回执与备份位于 `test-results/release-2026-12-10/release-full/`。
+
 ## 遗留与边界
 
-- 自建图床外链白名单策略仍待作者拍板（见 [DEFERRED](../DEFERRED.md)）。
-- 仅本地提交到 `main`，未执行 `git push`，未触碰安装仓 `../st-stage-ext`（仍为 `0.9.0+202611281322`）。
+- 自建图床外链白名单策略与真实宿主人工验收仍记于 [DEFERRED](../DEFERRED.md) 与[外部验收](../EXTERNAL-ACCEPTANCE.md)。
+- 远端 GitHub Actions CI（含首次上线的 `e2e-mobile` job）待观察。

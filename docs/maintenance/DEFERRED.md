@@ -10,12 +10,12 @@
 
 ## 安全加固待作者拍板（2026-12-10）
 
-- 自建图床白名单策略：`safe-image-url` 的白名单是写死的三个域名（ibb / catbox），本地章节快照读写也会经过 `normalizeAttachments`，是否放行本地任意 HTTPS 或允许用户自定义域名待定。见[收口记录](history/2026-12-10-security-hardening-closeout.md)与[复查补丁记录](history/2026-12-10-security-review-followup.md)。
+- 自建图床白名单策略：`safe-image-url` 的白名单是写死的三个域名（ibb / catbox），本地章节快照读写也会经过 `normalizeAttachments`，是否放行本地任意 HTTPS 或允许用户自定义域名待定。见[收口记录](history/2026-12-10-security-hardening-closeout.md)与[复查与发布记录](history/2026-12-10-security-review-followup.md)。
 - 真实 ST 1.18 / 1.19 实测：单聊/群聊元数据回读，以及 ZIP 导入“新角色 + 新聊天”的只读复查链路需在真实宿主中确认（`storyIdentity` 非法头像绕过已于 `58f46af` 还原并补齐单测）。
-- `aa40470`、`5dde964`、`90838c5`、`1b3a658`、`58f46af` 等本地提交尚未推送，远端 CI（含 `e2e-mobile`）待观察。
+- 远端 GitHub Actions CI（含首次上线的 `e2e-mobile` job）待观察。
 
 ## 发布与维护决定
 
-- 源码已推送；安装仓 `st-stage-ext` 仍为 `0.9.0+202611281322`。更新安装仓需独立的明确发布授权，当前可用新版试用包测试。
+- 源码仓与安装仓 `st-stage-ext` 均已发布至 **0.9.0+202612102137**（`a5308b6` / `394eff0`）。
 - 语义版本仍为 `0.9.0`：`manifest.json`。
 - 项目许可证与许可证/CI 徽章：用户已确认本轮保持原状；正式指定许可证时再统一调整。
