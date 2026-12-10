@@ -193,11 +193,30 @@ export function extractFieldsFromObject(
 export function resolveCharacterAvatarUrl(avatar?: string): string | undefined {
   if (!avatar || typeof avatar !== 'string') return undefined
   const trimmed = avatar.trim()
-  if (!trimmed) return undefined
+  if (!trimmed || [...trimmed].some(ch => ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127)) return undefined
 
-  // `\/(?!\/)` 拒绝协议相对地址；data: 只收位图 base64，防第三方角色卡借头像追踪
-  if (/^(?:https?:|\/(?!\/)|data:image\/(?:png|jpeg|webp|gif);base64,|blob:)/i.test(trimmed)) {
-    return trimmed
+  // 显式拒绝协议相对地址，避免回落到 /characters/... 触发无效请求
+  if (trimmed.startsWith('//')) return undefined
+  // data: 只放行位图 base64，其余一律拒绝（不回落拼接文件名）
+  if (/^data:/i.test(trimmed)) {
+    return /^data:image\/(?:png|jpe?g|webp|gif|avif);base64,[a-z0-9+/=]+$/i.test(trimmed) ? trimmed : undefined
+  }
+  // 其他带协议的地址只放行合法 http(s) 与 blob:，拒绝 javascript:/vbscript:/file: 等协议
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    if (/^blob:/i.test(trimmed)) return /[\s<>"'\\]/.test(trimmed) ? undefined : trimmed
+    if (/^https?:/i.test(trimmed)) {
+      if (/[\s<>"'\\]/.test(trimmed)) return undefined
+      try {
+        const parsed = new URL(trimmed)
+        return (parsed.protocol === 'https:' || parsed.protocol === 'http:') && !parsed.username && !parsed.password ? trimmed : undefined
+      } catch {
+        return undefined
+      }
+    }
+    return undefined
+  }
+  if (trimmed.startsWith('/')) {
+    return /[\s<>"'\\]/.test(trimmed) ? undefined : trimmed
   }
 
   try {

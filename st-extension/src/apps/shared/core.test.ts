@@ -42,6 +42,15 @@ describe('shared chat metadata', () => {
     await writeChatMetadata(host, storyIdentity(host), 'test', { v: 1 })
     expect(plainMeta).toEqual({ test: { v: 1 } })
   })
+
+  it('uses stableCharacterKey for valid avatars, rejects invalid avatars like none/traversal, and keeps group ids', () => {
+    installST(() => ({ chatId: 'c1' }))
+    expect(storyIdentity({ getCharacterName: () => 'Alice', getCharacterCard: () => ({ avatar: 'Alice.png' }) } as AppHost)).toBe('avatar:Alice.png::c1')
+    expect(storyIdentity({ getCharacterName: () => 'Alice', getCharacterCard: () => ({ avatar: 'none' }) } as AppHost)).toBe('Alice::c1')
+    expect(storyIdentity({ getCharacterName: () => 'Alice', getCharacterCard: () => ({ avatar: '../evil.png' }) } as AppHost)).toBe('Alice::c1')
+    installST(() => ({ chatId: 'gchat', groupId: 'grp-7' }))
+    expect(storyIdentity({ getCharacterName: () => 'Alice', getCharacterCard: () => ({ avatar: 'Alice.png' }) } as AppHost)).toBe('group:grp-7::gchat')
+  })
 })
 
 describe('story dates', () => {

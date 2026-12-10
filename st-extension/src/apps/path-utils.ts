@@ -32,11 +32,12 @@ export function getNested(obj: Record<string, unknown>, path: string): unknown {
 }
 
 const ARRAY_INDEX = /^(?:0|[1-9]\d*)$/
+const MAX_ARRAY_INDEX = 10_000
 
 /**
- * 写入嵌套路径。中间节点为数组时沿用原数组（下一段须是数字下标），
+ * 写入嵌套路径。中间节点为数组时沿用原数组（下一段须是合理范围内的数字下标），
  * 不再把数组整体替换成 `{}` 而静默丢失其余元素。
- * @returns 是否写入；路径不安全或数组下标非法时返回 false 且不修改对象。
+ * @returns 是否写入；路径不安全或数组下标非法/越界时返回 false 且不修改对象。
  */
 export function setNested(obj: Record<string, unknown>, path: string, value: unknown): boolean {
   const segs = parsePath(path)
@@ -45,9 +46,12 @@ export function setNested(obj: Record<string, unknown>, path: string, value: unk
   let probe: unknown = obj
   for (let i = 0; i < segs.length - 1; i++) {
     probe = probe != null && typeof probe === 'object' ? (probe as Record<string, unknown>)[segs[i]] : undefined
-    if (Array.isArray(probe) && !ARRAY_INDEX.test(segs[i + 1])) {
-      console.warn('[st-stage:path] 拒绝写入：数组下一级不是数字下标', path)
-      return false
+    if (Array.isArray(probe)) {
+      const seg = segs[i + 1]
+      if (!ARRAY_INDEX.test(seg) || Number(seg) > MAX_ARRAY_INDEX) {
+        console.warn('[st-stage:path] 拒绝写入：数组下一级不是合法数字下标', path)
+        return false
+      }
     }
     if (probe == null || typeof probe !== 'object') break
   }

@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest'
 import JSZip from 'jszip'
 import { readImportArchive } from './import-archive'
 import { executeImport, planArchive, validateImportTargets } from './import-plan'
-import type { ImportBridge, ImportInventory } from './import-bridge'
+import { createImportBridge, type ImportBridge, type ImportInventory } from './import-bridge'
 import { minimalRestoreSettings } from './import-settings'
 it('keeps only known regex-script fields from imported settings', () => {
   const data = minimalRestoreSettings({ extension_settings: { regex: [{ id: 'r1', scriptName: 'n', findRegex: '/a/', replaceString: 'b', __proto_evil: 1, onLoad: 'x' }] } })
@@ -49,4 +49,29 @@ it('rejects traversal, colliding paths, corrupted data and oversized entries', a
   const clean = new JSZip(); clean.file('settings.json', 'special-body'); const bytes = await clean.generateAsync({ type: 'uint8array', compression: 'STORE' })
   const index = Buffer.from(bytes).indexOf('special-body'); bytes[index] ^= 1
   const parsed = await readImportArchive(bytes); await expect(parsed.entries[0].read()).rejects.toThrow('校验失败')
+})
+it('re-checks non-conflict chats via read-only listing before calling /api/chats/get', async () => {
+  const calls: string[] = []
+  let hostChats: Array<{ file_name: string }> = []
+  vi.stubGlobal('window', { SillyTavern: { getContext: () => ({ getRequestHeaders: () => ({ 'Content-Type': 'application/json' }) }) } })
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+    calls.push(url)
+    if (url === '/api/characters/chats') return { ok: true, text: async () => JSON.stringify(hostChats) }
+    if (url === '/api/chats/get') return { ok: true, text: async () => JSON.stringify([{ chat_metadata: {} }, { mes: 'concurrent' }]) }
+    throw new Error(`unexpected ${url}`)
+  }))
+  try {
+    const bridge = createImportBridge()
+    const target = { entry: { path: 'chats/NewChar/first.jsonl', kind: 'chat' as const, name: 'first', owner: 'NewChar', size: 10, read: async () => new Uint8Array() }, name: 'first', owner: 'NewChar', selected: true, conflict: false }
+    expect(await bridge.backup(target)).toBeUndefined()
+    expect(calls).toEqual(['/api/characters/chats'])
+
+    calls.length = 0
+    hostChats = [{ file_name: 'first.jsonl' }]
+    const backed = await bridge.backup(target)
+    expect(calls).toEqual(['/api/characters/chats', '/api/chats/get'])
+    expect(backed).toEqual({ path: 'chats/NewChar/first.jsonl', data: '{"chat_metadata":{}}\n{"mes":"concurrent"}' })
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

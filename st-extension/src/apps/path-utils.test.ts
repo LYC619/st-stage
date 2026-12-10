@@ -56,12 +56,13 @@ describe('nested path safety', () => {
     expect(target.背包).toEqual([{ 名称: '药水', 数量: 3 }, { 名称: '剑', 数量: 1 }])
   })
 
-  it('rejects a non-index segment under an array without touching data (P2-11)', () => {
+  it('rejects a non-index or oversized index segment under an array without touching data (P2-11)', () => {
     const target: Record<string, unknown> = { 背包: [{ 数量: 1 }] }
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(setNested(target, '背包.名称.x', 3)).toBe(false)
+    expect(setNested(target, '背包.999999999.数量', 3)).toBe(false)
     expect(target).toEqual({ 背包: [{ 数量: 1 }] })
-    expect(warn).toHaveBeenCalled()
+    expect(warn).toHaveBeenCalledTimes(2)
     warn.mockRestore()
   })
 

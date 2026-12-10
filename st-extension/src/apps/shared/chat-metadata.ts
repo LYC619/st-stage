@@ -27,9 +27,7 @@ export function storyIdentity(host: AppHost): string {
   const currentId = typeof native.getCurrentChatId === 'function' ? native.getCurrentChatId() : undefined
   const id = String(currentId ?? context?.chatId ?? native.chatId ?? '')
   if (native.groupId != null && native.groupId !== '') return `group:${String(native.groupId)}::${id}`
-  // P2-8: without a stable key, the avatar file is unique per card; the name is the last resort.
-  const card = host.getCharacterCard?.(), avatar = (card as { avatar?: unknown } | undefined)?.avatar
-  return `${stableCharacterKey(card) ?? (typeof avatar === 'string' && avatar ? `avatar:${avatar}` : host.getCharacterName())}::${id}`
+  return `${stableCharacterKey(host.getCharacterCard?.()) ?? host.getCharacterName()}::${id}`
 }
 
 export function readChatMetadata(key: string): unknown { return metadataContext().chatMetadata?.[key] }

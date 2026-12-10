@@ -41,13 +41,12 @@ export async function applyAttachmentSnapshot(ctx: PhoneAppContext, chapter: Pic
   if (previous.wechat) previous.wechat.conversations = previous.wechat.conversations.filter(row => row.conversation.storyKey === story)
   const selection = { ...selected }
   const { remap } = rehomeState(chapter.state, chapter.sourceStory, story)
-  // P1-1: an unfinished earlier restore keeps the original baseline; never re-capture an already-modified state.
+  // P1-1: an unfinished earlier restore keeps the original baseline; never re-capture or drop keys from an already-modified state.
   const stalePending = existing?.story === story && existing.status === 'pending' && existing.requestKey !== requestKey ? existing : undefined
-  if (stalePending && (Object.keys(selection) as Array<keyof AttachmentSelection>).some(key => selection[key] && !stalePending.selected[key])) {
-    throw new Error('上一次附属设置恢复尚未完成，请先重试原恢复，或选择不超出上次范围的内容。')
+  if (stalePending && (Object.keys(selection) as Array<keyof AttachmentSelection>).some(key => Boolean(selection[key]) !== Boolean(stalePending.selected[key]))) {
+    throw new Error('上一次附属设置恢复尚未完成，请先按原选项重试完成该次恢复。')
   }
   const baseline = stalePending ? { ...stalePending.previous } : previous
-  if (stalePending) for (const key of Object.keys(baseline) as Array<keyof ChapterAttachments>) if (!selection[key]) delete baseline[key]
   const restore: RestoreRecord = existing?.story === story && existing.requestKey === requestKey && existing.status === 'pending'
     ? existing : { v: 1, story, chapterId: chapter.id, previous: baseline, selected: selection, status: 'pending', after: settingsMark(ctx, selection, attachmentFields(ctx, chapter.attachments, selection, chapter.id, remap)), requestKey }
   await updateVerifiedChatMetadata(ctx, story, CHAPTER_RESTORE_KEY, '恢复前备份', () => restore)

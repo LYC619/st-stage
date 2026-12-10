@@ -245,12 +245,12 @@ export function createNewvarRuntime(deps: NewvarRuntimeDeps): NewvarRuntime {
 
   // —— 手动编辑（写末楼快照） —— //
 
-  function mutateCurrent(mutate: (state: Record<string, unknown>) => void): boolean {
+  function mutateCurrent(mutate: (state: Record<string, unknown>) => boolean | void): boolean {
     const st = getST()
     const chat = st?.chat
     if (!st || !Array.isArray(chat) || chat.length === 0) return false
     const state = getCurrentState()
-    mutate(state)
+    if (mutate(state) === false) return false
     writeSnapshot(st, chat.length - 1, state)
     reinject()
     notify()
@@ -310,8 +310,20 @@ export function createNewvarRuntime(deps: NewvarRuntimeDeps): NewvarRuntime {
       if (!def) return { ok: false, error: t('apps.newvar.errors.undefined_path', "未定义的变量路径：{{path}}", { path }) }
       const validated = validateValue(def, value)
       if (!validated.ok) return { ok: false, error: validated.error ?? t('apps.newvar.errors.invalid_value', "输入值不符合变量定义。") }
-      if (!mutateCurrent((state) => setNested(state, path, validated.value))) {
-        return { ok: false, error: t('apps.newvar.errors.no_message', "当前环境没有可写入的聊天楼层。") }
+      let invalidPath = false
+      if (!mutateCurrent((state) => {
+        if (!setNested(state, path, validated.value)) {
+          invalidPath = true
+          return false
+        }
+        return true
+      })) {
+        return {
+          ok: false,
+          error: invalidPath
+            ? t('apps.newvar.errors.array_index', "数组下一级必须是数字下标")
+            : t('apps.newvar.errors.no_message', "当前环境没有可写入的聊天楼层。"),
+        }
       }
       return { ok: true, value: validated.value }
     },

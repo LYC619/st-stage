@@ -30,6 +30,17 @@ async function settings(signal?: AbortSignal) {
   const payload = await request('/api/settings/get', {}, signal)
   return typeof payload.settings === 'string' ? jsonObject(payload.settings) : payload
 }
+async function chatExistsOnHost(owner: string, name: string, signal?: AbortSignal): Promise<boolean> {
+  const raw = await request('/api/characters/chats', { avatar_url: `${owner}.png`, metadata: true }, signal)
+  const rows = Array.isArray(raw) ? raw : Array.isArray(raw?.chats) ? raw.chats : Array.isArray(raw?.data) ? raw.data : []
+  const needle = name.normalize('NFC').toLowerCase()
+  return rows.some((row: unknown) => {
+    if (!row || typeof row !== 'object') return false
+    const item = row as Record<string, unknown>
+    const file = [item.path, item.file, item.file_name, item.name].find((value): value is string => typeof value === 'string' && value.length > 0)
+    return file ? file.replace(/^.*[\\/]/, '').replace(/\.jsonl$/i, '').normalize('NFC').toLowerCase() === needle : false
+  })
+}
 export function createImportBridge(): ImportBridge {
   const source = createSTCloudExportBridge()
   return {
@@ -41,10 +52,11 @@ export function createImportBridge(): ImportBridge {
     },
     async backup(target, signal) {
       const { entry, name, owner } = target
-      // P2-1: chats are written with force:true, so re-check existence right before writing.
+      // P2-1: chats are written with force:true; re-check existence via read-only listing before calling /api/chats/get.
       if (!target.conflict && entry.kind !== 'chat') return undefined
       if (entry.kind === 'character') return { path: `characters/${name}.png`, data: await source.readCharacterCard({ id: name, avatar: `${name}.png`, name, chats: [] }, signal) }
       if (entry.kind === 'chat') {
+        if (!target.conflict && (!owner || !(await chatExistsOnHost(owner, name, signal)))) return undefined
         const data = await request('/api/chats/get', { avatar_url: `${owner}.png`, file_name: name }, signal)
         if (!target.conflict && (!Array.isArray(data) || data.length === 0)) return undefined
         if (!Array.isArray(data)) throw new Error('无法备份原聊天，已停止恢复。')

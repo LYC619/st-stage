@@ -109,7 +109,7 @@ describe('chapter attachments', () => {
     expect(f.get().apps.appearance).toMatchObject({ theme: 'aurora' }); expect(readAttachmentRestore()?.status).toBe('undoing')
     await undoChapterAttachments(f.host, f.load); expect(readAttachmentRestore()?.status).toBe('undone')
   })
-  it('keeps the original baseline when a different restore follows an unfinished one, and blocks widening it', async () => {
+  it('keeps the original baseline when a different restore follows an unfinished one, and blocks widening or narrowing it', async () => {
     const f = setup(); await saveChapter(f.host, 'One', 'Summary', '', captureAttachments(f.host, all))
     const chapter = readJournal(f.host).chapters[0]; f.get().apps.appearance = { theme: 'aurora' }
     const save = f.native.saveMetadata.getMockImplementation()!
@@ -119,6 +119,17 @@ describe('chapter attachments', () => {
     expect(readAttachmentRestore()?.status).toBe('pending'); expect(f.get().apps.appearance).toMatchObject({ theme: 'tavern' })
     await expect(restoreChapterAttachments(f.host, chapter, all, f.load)).rejects.toThrow('尚未完成')
     expect(readAttachmentRestore()?.previous.appearance).toMatchObject({ theme: 'aurora' })
+    await restoreChapterAttachments(f.host, chapter, appearanceOnly, f.load)
+    expect(readAttachmentRestore()?.status).toBe('done')
+
+    // Narrowing a pending broader restore must also be blocked so earlier modified baselines stay intact.
+    f.get().apps.appearance = { theme: 'daylight' }
+    f.native.saveMetadata.mockImplementationOnce(save).mockImplementationOnce(async () => {})
+    await expect(restoreChapterAttachments(f.host, chapter, all, f.load)).rejects.toThrow('未保存')
+    expect(readAttachmentRestore()?.status).toBe('pending')
+    await expect(restoreChapterAttachments(f.host, chapter, appearanceOnly, f.load)).rejects.toThrow('尚未完成')
+    expect(readAttachmentRestore()?.previous.wechat).toBeDefined()
+    expect(readAttachmentRestore()?.previous.newvar).toBeDefined()
   })
   it('does not report failure when another App advances a field while the save is read back', async () => {
     const f = setup(); await saveChapter(f.host, 'One', 'Summary', '', captureAttachments(f.host, all))

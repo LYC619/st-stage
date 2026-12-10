@@ -139,4 +139,17 @@ describe('newvar runtime manual edits', () => {
     expect(runtime(nestedSchema).getCurrentState()).not.toHaveProperty('状态.体力')
     expect(app.getCurrentState().场景).toBe('港口')
   })
+
+  it('手动编辑遇到数组下非数字下标路径时返回失败且不覆写快照', () => {
+    const badSchema: VariableSchema = { ...schema, variables: [
+      ...schema.variables, { key: '背包.名称', type: 'string', default: '药水', description: '' },
+    ] }
+    chat[0].extra = { [NEWVAR_EXTRA_KEY]: { stat_data: { 背包: [{ 数量: 1 }] }, initialized_paths: ['背包.名称'] } }
+    const app = runtime(badSchema)
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const res = app.setManualValue('背包.名称', '剑')
+    warn.mockRestore()
+    expect(res).toEqual({ ok: false, error: expect.stringContaining('数字下标') })
+    expect(app.getCurrentState().背包).toEqual([{ 数量: 1 }])
+  })
 })
